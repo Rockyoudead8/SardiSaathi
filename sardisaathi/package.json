@@ -1,0 +1,30 @@
+{
+  "name": "sardisaathi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SardiSaathi — AI-powered community cold-wave response and resource mobilisation platform",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "services/*"
+  ],
+  "scripts": {
+    "dev": "npm run contracts && node dev.mjs",
+    "dev:backend": "npm --workspace @sardisaathi/backend run dev",
+    "dev:web": "npm --workspace @sardisaathi/web run dev",
+    "contracts": "npm --workspace @sardisaathi/shared-contracts run build",
+    "predev:backend": "npm run contracts",
+    "predev:web": "npm run contracts",
+    "pretest": "npm run contracts",
+    "pretypecheck": "npm run contracts",
+    "typecheck": "npm --workspace @sardisaathi/shared-contracts run typecheck && npm --workspace @sardisaathi/backend run typecheck && npm --workspace @sardisaathi/web run typecheck",
+    "test:browser": "node tests/browser.mjs",
+    "lint": "npm -w @sardisaathi/web run lint",
+    "test": "npm --workspace @sardisaathi/backend run test",
+    "build": "npm --workspace @sardisaathi/shared-contracts run build && npm --workspace @sardisaathi/backend run build && npm --workspace @sardisaathi/web run build"
+  },
+  "devDependencies": { "playwright-core": "^1.51.0", "prettier": "^3.5.0" },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

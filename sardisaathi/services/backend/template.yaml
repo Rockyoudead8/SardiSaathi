@@ -1,0 +1,771 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: SardiSaathi — Modular Serverless Backend (Teammate 1)
+
+Parameters:
+  Stage:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+  AllowedOrigin:
+    Type: String
+    Default: http://localhost:3000
+  WeatherProvider:
+    Type: String
+    Default: open-meteo
+    AllowedValues:
+      - open-meteo
+  TrackingTokenSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+  BedrockModelId:
+    Type: String
+    Default: ''
+    Description: Optional Bedrock model ID (e.g. amazon.nova-lite-v1:0). Leave empty to use deterministic template fallback.
+  OpsAlertEmail:
+    Type: String
+    Default: ''
+    Description: Optional email for SNS critical cold-wave alerts and AWS Budget threshold notifications.
+  MonthlyBudgetLimitUsd:
+    Type: Number
+    Default: 80
+    Description: Monthly account cost target for optional email alerts. Spending can exceed this amount.
+
+Conditions:
+  HasOpsAlertEmail: !Not [!Equals [!Ref OpsAlertEmail, '']]
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Timeout: 15
+    MemorySize: 256
+    Architectures:
+      - arm64
+    Tracing: Active
+    Environment:
+      Variables:
+        STAGE: !Ref Stage
+        DYNAMODB_TABLE_NAME: !Ref SardiSaathiTable
+        EVIDENCE_BUCKET_NAME: !Ref EvidenceBucket
+        COGNITO_USER_POOL_ID: !Ref SardiSaathiUserPool
+        COGNITO_CLIENT_ID: !Ref SardiSaathiUserPoolClient
+        AUTH_MODE: cognito
+        TRACKING_TOKEN_SECRET: !Ref TrackingTokenSecret
+        WEATHER_PROVIDER: !Ref WeatherProvider
+        WEATHER_CACHE_TTL_SECONDS: '900'
+        PRESIGNED_URL_TTL_SECONDS: '300'
+        COLD_WAVE_MODERATE_MAX_C: '10'
+        COLD_WAVE_HIGH_MAX_C: '6'
+        COLD_WAVE_SEVERE_MAX_C: '4'
+        WIND_CHILL_ADVISORY_MAX_C: '5'
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
+        ALERTS_SNS_TOPIC_ARN: !Ref ColdWaveAlertsTopic
+
+Resources:
+  # ---------------------------------------------------------------------------
+  # DynamoDB Single Table + Proven GSIs
+  # ---------------------------------------------------------------------------
+  SardiSaathiTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub SardiSaathi-${Stage}
+      BillingMode: PAY_PER_REQUEST
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      TimeToLiveSpecification:
+        AttributeName: ttlEpoch
+        Enabled: true
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+        - AttributeName: GSI3PK
+          AttributeType: S
+        - AttributeName: GSI3SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI2
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI3
+          KeySchema:
+            - AttributeName: GSI3PK
+              KeyType: HASH
+            - AttributeName: GSI3SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  # ---------------------------------------------------------------------------
+  # Private S3 Bucket for Audio & Completion Evidence (short-lived URLs only)
+  # ---------------------------------------------------------------------------
+  EvidenceBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub sardisaathi-evidence-${Stage}-${AWS::AccountId}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders:
+              - '*'
+            AllowedMethods:
+              - PUT
+              - GET
+            AllowedOrigins:
+              - !Ref AllowedOrigin
+            MaxAge: 300
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireVoiceAudio
+            Prefix: voice/
+            Status: Enabled
+            ExpirationInDays: 7
+          - Id: ExpireEvidenceObjects
+            Prefix: evidence/
+            Status: Enabled
+            ExpirationInDays: 30
+
+  # ---------------------------------------------------------------------------
+  # Cognito User Pool & Role Groups
+  # ---------------------------------------------------------------------------
+  SardiSaathiUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub sardisaathi-users-${Stage}
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+
+  SardiSaathiUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub sardisaathi-web-${Stage}
+      UserPoolId: !Ref SardiSaathiUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_SRP_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_PASSWORD_AUTH
+
+  CitizenGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: Citizen
+      UserPoolId: !Ref SardiSaathiUserPool
+
+  VolunteerGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: Volunteer
+      UserPoolId: !Ref SardiSaathiUserPool
+
+  ShelterOperatorGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: ShelterOperator
+      UserPoolId: !Ref SardiSaathiUserPool
+
+  NgoGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: NGO
+      UserPoolId: !Ref SardiSaathiUserPool
+
+  AdminGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: Admin
+      UserPoolId: !Ref SardiSaathiUserPool
+
+  # ---------------------------------------------------------------------------
+  # HTTP API Gateway with Optional / Protected Cognito JWT Authorizer
+  # ---------------------------------------------------------------------------
+  SardiSaathiHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref Stage
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 30
+        ThrottlingRateLimit: 15
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref AllowedOrigin
+        AllowHeaders:
+          - Authorization
+          - Content-Type
+          - X-Tracking-Token
+          - Idempotency-Key
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - PUT
+          - OPTIONS
+      Auth:
+        Authorizers:
+          CognitoJwtAuthorizer:
+            IdentitySource: $request.header.Authorization
+            JwtConfiguration:
+              issuer: !Sub https://cognito-idp.${AWS::Region}.amazonaws.com/${SardiSaathiUserPool}
+              audience:
+                - !Ref SardiSaathiUserPoolClient
+
+  # ---------------------------------------------------------------------------
+  # Lambda Functions (Modular Serverless Domain Handlers)
+  # ---------------------------------------------------------------------------
+  IntelligenceFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      SkipBuild: true
+    Properties:
+      CodeUri: bundles/intelligence/
+      Handler: intelligence.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SardiSaathiTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource: '*'
+      Events:
+        Session:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /session
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        Overview:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /intelligence/overview
+            Method: GET
+        OverviewAuth:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /intelligence/overview/authenticated
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        Weather:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /intelligence/weather
+            Method: GET
+        Alerts:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /intelligence/alerts
+            Method: GET
+        RiskMap:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /intelligence/risk-map
+            Method: GET
+        MapAlias:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /intelligence/map
+            Method: GET
+        ResourceGaps:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /intelligence/resource-gaps
+            Method: GET
+        AreaSignals:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /intelligence/areas/{areaId}/signals
+            Method: GET
+
+  IncidentsFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      SkipBuild: true
+    Properties:
+      CodeUri: bundles/incidents/
+      Handler: incidents.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SardiSaathiTable
+        - S3ReadPolicy:
+            BucketName: !Ref EvidenceBucket
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt ColdWaveAlertsTopic.TopicName
+      Events:
+        IncidentCreateAuth:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /incidents/authenticated
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        CreateIncident:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /incidents
+            Method: POST
+        ListIncidents:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /incidents
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        IncidentDetail:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /incidents/{id}/authenticated
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        GetIncidentPublicTrack:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /incidents/{id}
+            Method: GET
+        UpdateIncidentStatus:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /incidents/{id}/status
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        VerifyIncident:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /incidents/{id}/verify
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+
+  SheltersFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      SkipBuild: true
+    Properties:
+      CodeUri: bundles/shelters/
+      Handler: shelters.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SardiSaathiTable
+      Events:
+        SheltersOps:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /shelters/authenticated
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        ListShelters:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /shelters
+            Method: GET
+        CreateShelter:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /shelters
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        UpdateShelter:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /shelters/{id}
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        UpdateInventory:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /shelters/{id}/inventory
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        CreateReservation:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /shelters/{id}/reservations
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+
+  VolunteersTasksFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      SkipBuild: true
+    Properties:
+      CodeUri: bundles/volunteers-tasks/
+      Handler: volunteers-tasks.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SardiSaathiTable
+        - S3ReadPolicy:
+            BucketName: !Ref EvidenceBucket
+      Events:
+        NearbyVolunteers:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /volunteers/nearby
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        UpsertVolunteerProfile:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /volunteers/profile
+            Method: PUT
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        NearbyTasks:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /tasks/nearby
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        CreateTask:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /tasks
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        GetTask:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /tasks/{id}
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        AcceptTask:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /tasks/{id}/accept
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        UpdateTaskStatus:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /tasks/{id}/status
+            Method: PATCH
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        CompleteTask:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /tasks/{id}/complete
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+
+  DonationsRewardsFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      SkipBuild: true
+    Properties:
+      CodeUri: bundles/donations-rewards/
+      Handler: donations-rewards.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SardiSaathiTable
+        - S3ReadPolicy:
+            BucketName: !Ref EvidenceBucket
+      Events:
+        DonationCreateAuth:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /donations/authenticated
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        CreateDonation:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /donations
+            Method: POST
+        ListDonations:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /donations
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        GetDonationDemand:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /donations/demand
+            Method: GET
+        DonationDetail:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /donations/{id}/authenticated
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        GetDonation:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /donations/{id}
+            Method: GET
+        RecordHandover:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /donations/{id}/handover
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        VerifyDonation:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /donations/{id}/verify
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        RewardsBalance:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /rewards/balance
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        RewardsLedger:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /rewards/ledger
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        RewardsCatalogue:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /rewards/catalogue
+            Method: GET
+
+  VoiceFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      SkipBuild: true
+    Properties:
+      CodeUri: bundles/voice/
+      Handler: voice.handler
+      Policies:
+        - S3WritePolicy:
+            BucketName: !Ref EvidenceBucket
+        - S3ReadPolicy:
+            BucketName: !Ref EvidenceBucket
+        - Statement:
+            - Effect: Allow
+              Action:
+                - transcribe:StartTranscriptionJob
+                - transcribe:GetTranscriptionJob
+                - polly:SynthesizeSpeech
+              Resource: '*'
+      Events:
+        EvidenceUpload:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /voice/upload-url/authenticated
+            Method: POST
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
+        UploadUrl:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /voice/upload-url
+            Method: POST
+        StartTranscribe:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /voice/transcribe
+            Method: POST
+        GetTranscribeStatus:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /voice/transcribe/{jobId}
+            Method: GET
+        SpeakPolly:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /voice/speak
+            Method: POST
+
+  # ---------------------------------------------------------------------------
+  # EventBridge Scheduled Intelligence Monitor + SNS + $100 Credit Budget Alerts
+  # ---------------------------------------------------------------------------
+  ColdWaveAlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub sardisaathi-alerts-${Stage}
+
+  OpsAlertEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasOpsAlertEmail
+    Properties:
+      Protocol: email
+      Endpoint: !Ref OpsAlertEmail
+      TopicArn: !Ref ColdWaveAlertsTopic
+
+  ScheduledIntelligenceFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      SkipBuild: true
+    Properties:
+      CodeUri: bundles/scheduled-intelligence/
+      Handler: scheduled-intelligence.handler
+      Timeout: 60
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref SardiSaathiTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt ColdWaveAlertsTopic.TopicName
+      Events:
+        Every15Minutes:
+          Type: Schedule
+          Properties:
+            Schedule: rate(15 minutes)
+            Description: Refresh Cold Wave weather cache and check severe alert thresholds
+
+  CreditGuardrailBudget:
+    Type: AWS::Budgets::Budget
+    Condition: HasOpsAlertEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub sardisaathi-credit-guard-${Stage}
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetLimitUsd
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 50
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref OpsAlertEmail
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref OpsAlertEmail
+
+Outputs:
+  ApiBaseUrl:
+    Description: Base URL for SardiSaathi HTTP API
+    Value: !Sub https://${SardiSaathiHttpApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}
+  CognitoUserPoolId:
+    Description: Cognito User Pool ID
+    Value: !Ref SardiSaathiUserPool
+  CognitoClientId:
+    Description: Cognito Web Client ID
+    Value: !Ref SardiSaathiUserPoolClient
+  DynamoDbTableName:
+    Description: Single-table DynamoDB table name
+    Value: !Ref SardiSaathiTable
+  EvidenceBucketName:
+    Description: Private S3 bucket for voice and completion evidence
+    Value: !Ref EvidenceBucket
+  AlertsTopicArn:
+    Description: SNS topic ARN for critical operational alerts
+    Value: !Ref ColdWaveAlertsTopic

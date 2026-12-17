@@ -1,0 +1,25 @@
+import type { Metadata } from 'next';
+import '@fontsource-variable/manrope';
+import 'leaflet/dist/leaflet.css';
+import './globals.css';
+import { AppShell } from '@/components/layout/AppShell';
+import { SessionProvider } from '@/lib/auth/session';
+
+export const metadata: Metadata = {
+  title: 'SardiSaathi — Cold Wave Intelligence & Relief Response',
+  description:
+    'AI-powered community cold-wave response and resource mobilisation PWA connecting citizens, volunteers, shelters, and NGOs.',
+  manifest: '/manifest.webmanifest',
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <SessionProvider>
+          <AppShell>{children}</AppShell>
+        </SessionProvider>
+      </body>
+    </html>
+  );
+}

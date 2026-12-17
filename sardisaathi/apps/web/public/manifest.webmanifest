@@ -1,0 +1,16 @@
+{
+  "name": "SardiSaathi — Cold Wave Response",
+  "short_name": "SardiSaathi",
+  "description": "AI-powered community cold-wave response and resource mobilisation PWA",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#193d99",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

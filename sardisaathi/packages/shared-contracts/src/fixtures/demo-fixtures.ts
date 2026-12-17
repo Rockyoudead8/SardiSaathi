@@ -1,0 +1,213 @@
+import type {
+  DonationDemandItem,
+  IntelligenceOverviewResponse,
+  RewardCatalogueItem,
+  ShelterPublicView,
+} from '../index.js';
+
+/**
+ * Clearly labelled synthetic demo fixtures for isolated mock adapters (Teammate 2 & Lucky)
+ * and local development seeding. Never represent these as live operational claims.
+ */
+export const DEMO_AREA_ID = 'delhi-north-demo';
+export const DEMO_AREA_LABEL = 'North Delhi (Synthetic Demo Zone)';
+
+export const DEMO_INTELLIGENCE_OVERVIEW_FIXTURE: IntelligenceOverviewResponse = {
+  areaId: DEMO_AREA_ID,
+  areaLabel: DEMO_AREA_LABEL,
+  viewerRole: 'PUBLIC',
+  updatedAt: '2026-12-17T20:30:00.000Z',
+  weather: {
+    temperatureC: 5.4,
+    feelsLikeC: 3.1,
+    minExpected24hC: 4.2,
+    windKmh: 12.5,
+    humidityPercent: 78,
+    conditionSummary: 'Cold wave conditions overnight (demo weather snapshot)',
+    isStale: false,
+    provenance: {
+      sourceType: 'WEATHER_PROVIDER',
+      sourceName: 'Open-Meteo (Synthetic Demo Fixture)',
+      observedAt: '2026-12-17T20:15:00.000Z',
+      updatedAt: '2026-12-17T20:30:00.000Z',
+      areaId: DEMO_AREA_ID,
+      areaLabel: DEMO_AREA_LABEL,
+      granularity: 'CITY_ZONE',
+      statusOrConfidence: 'MEASURED',
+      isSyntheticDemo: true,
+    },
+    forecastNext24h: [
+      { timestamp: '2026-12-17T21:00:00.000Z', temperatureC: 5.4, feelsLikeC: 3.1, windKmh: 12.5, precipitationMm: 0 },
+      { timestamp: '2026-12-18T00:00:00.000Z', temperatureC: 4.2, feelsLikeC: 1.9, windKmh: 14.0, precipitationMm: 0 },
+    ],
+  },
+  alerts: [
+    {
+      alertId: 'alert-delhi-north-demo-high',
+      level: 'HIGH',
+      title: 'Cold Wave Advisory (<= 6 C)',
+      summary: 'Observed temperature 5.4 C is at or below configured 6 C cold-wave threshold.',
+      basis: 'DETERMINISTIC_THRESHOLD',
+      ruleId: 'TEMP_LTE_HIGH_THRESHOLD',
+      thresholdCelsius: 6,
+      observedValueCelsius: 5.4,
+      provenance: {
+        sourceType: 'WEATHER_PROVIDER',
+        sourceName: 'Deterministic Rule Engine on Weather Snapshot',
+        observedAt: '2026-12-17T20:15:00.000Z',
+        updatedAt: '2026-12-17T20:30:00.000Z',
+        areaId: DEMO_AREA_ID,
+        areaLabel: DEMO_AREA_LABEL,
+        granularity: 'CITY_ZONE',
+        statusOrConfidence: 'MEASURED',
+        isSyntheticDemo: true,
+      },
+    },
+  ],
+  advisoryNotice:
+    'Weather risk indicates environmental conditions, not confirmed individual emergencies. Always verify reports before dispatch.',
+  incidentSummary: {
+    totalActive: 3,
+    reportedUnverified: 1,
+    needsVerification: 1,
+    verifiedActive: 1,
+    criticalOrMedicalEscalated: 0,
+    resolvedLast24h: 2,
+    provenance: {
+      sourceType: 'OPERATIONAL_RECORD',
+      sourceName: 'SardiSaathi Incident Store (Demo)',
+      observedAt: '2026-12-17T20:30:00.000Z',
+      updatedAt: '2026-12-17T20:30:00.000Z',
+      areaId: DEMO_AREA_ID,
+      areaLabel: DEMO_AREA_LABEL,
+      granularity: 'CITY_ZONE',
+      statusOrConfidence: 'OPERATIONAL',
+      isSyntheticDemo: true,
+    },
+  },
+  shelterSummary: {
+    verifiedOpenShelters: 2,
+    totalCapacityBeds: 90,
+    occupiedBeds: 64,
+    availableBeds: 26,
+    staleInventoryShelters: 0,
+    provenance: {
+      sourceType: 'OPERATIONAL_RECORD',
+      sourceName: 'SardiSaathi Shelter Registry (Demo)',
+      observedAt: '2026-12-17T20:25:00.000Z',
+      updatedAt: '2026-12-17T20:30:00.000Z',
+      areaId: DEMO_AREA_ID,
+      areaLabel: DEMO_AREA_LABEL,
+      granularity: 'CITY_ZONE',
+      statusOrConfidence: 'OPERATIONAL',
+      isSyntheticDemo: true,
+    },
+  },
+  resourceGaps: [
+    {
+      areaId: DEMO_AREA_ID,
+      itemCategory: 'BLANKETS',
+      unit: 'pieces',
+      estimatedActiveNeed: 35,
+      availableShelterStock: 14,
+      shortageQuantity: 21,
+      severity: 'HIGH',
+      provenance: {
+        sourceType: 'SYSTEM_ESTIMATE',
+        sourceName: 'Demand vs Shelter Stock Aggregator (Demo)',
+        observedAt: '2026-12-17T20:30:00.000Z',
+        updatedAt: '2026-12-17T20:30:00.000Z',
+        areaId: DEMO_AREA_ID,
+        areaLabel: DEMO_AREA_LABEL,
+        granularity: 'CITY_ZONE',
+        statusOrConfidence: 'ESTIMATED',
+        isSyntheticDemo: true,
+      },
+    },
+  ],
+};
+
+export const DEMO_SHELTERS_FIXTURE: ShelterPublicView[] = [
+  {
+    shelterId: 'shelter-kashmere-demo',
+    name: 'Kashmere Gate Night Shelter (Demo)',
+    areaId: DEMO_AREA_ID,
+    approximateAddress: 'Near Kashmere Gate Metro Gate 3 (Synthetic Demo)',
+    lat: 28.6675,
+    lng: 77.2283,
+    operatingStatus: 'OPEN',
+    verified: true,
+    capacityBeds: 50,
+    occupiedBeds: 38,
+    availableBeds: 12,
+    amenities: ['blankets', 'hot-tea', 'first-aid-kit'],
+    updatedAt: '2026-12-17T20:00:00.000Z',
+    isSyntheticDemo: true,
+  },
+  {
+    shelterId: 'shelter-rohini-demo',
+    name: 'Rohini Sector-7 Community Shelter (Demo)',
+    areaId: DEMO_AREA_ID,
+    approximateAddress: 'Rohini Sector-7 Community Hall (Synthetic Demo)',
+    lat: 28.7041,
+    lng: 77.117,
+    operatingStatus: 'OPEN',
+    verified: true,
+    capacityBeds: 40,
+    occupiedBeds: 26,
+    availableBeds: 14,
+    amenities: ['blankets', 'warm-meals'],
+    updatedAt: '2026-12-17T20:00:00.000Z',
+    isSyntheticDemo: true,
+  },
+];
+
+export const DEMO_DONATION_DEMAND_FIXTURE: DonationDemandItem[] = [
+  {
+    demandId: 'demand-blankets-delhi-north',
+    areaId: DEMO_AREA_ID,
+    areaLabel: DEMO_AREA_LABEL,
+    category: 'BLANKETS',
+    neededQuantity: 40,
+    fulfilledQuantity: 15,
+    unit: 'pieces',
+    urgency: 'CRITICAL',
+    verifiedDemand: true,
+    updatedAt: '2026-12-17T20:00:00.000Z',
+    isSyntheticDemo: true,
+  },
+  {
+    demandId: 'demand-jackets-delhi-north',
+    areaId: DEMO_AREA_ID,
+    areaLabel: DEMO_AREA_LABEL,
+    category: 'JACKETS',
+    neededQuantity: 25,
+    fulfilledQuantity: 10,
+    unit: 'pieces',
+    urgency: 'HIGH',
+    verifiedDemand: true,
+    updatedAt: '2026-12-17T20:00:00.000Z',
+    isSyntheticDemo: true,
+  },
+];
+
+export const DEMO_REWARDS_CATALOGUE_FIXTURE: RewardCatalogueItem[] = [
+  {
+    rewardId: 'demo-badge-warmth-ally',
+    title: 'Community Warmth Ally Certificate (Simulated Demo)',
+    description: 'Prototype digital recognition badge for verified cold-wave relief contributions.',
+    pointsCost: 100,
+    demoOnly: true,
+    redeemable: false,
+    disclaimer: 'Simulated demo reward only. Points are not cash and do not represent a real brand partnership.',
+  },
+  {
+    rewardId: 'demo-voucher-chai-stall',
+    title: 'Local Winter Tea Support Token (Simulated Demo)',
+    description: 'Illustrative hackathon demo reward item — not an active commercial coupon.',
+    pointsCost: 250,
+    demoOnly: true,
+    redeemable: false,
+    disclaimer: 'Simulated demo reward only. No real partner redemption is connected.',
+  },
+];
