@@ -29,6 +29,7 @@ const createIncidentSchema = z.object({
   reporterContactOpsOnly: z.string().max(120).optional(),
   language: z.enum(['hi', 'en', 'hinglish']).optional(),
   sourceChannel: z.enum(['WEB_FORM', 'VOICE_AGENT', 'CITIZEN_AGENT', 'ADMIN_ENTRY']),
+  idempotencyKey: z.string().uuid().optional(),
   voiceAudioObjectKey: z.string().max(256).regex(/^voice\/[\w/-]+\.[a-z0-9]+$/i).optional(),
   transcriptText: z.string().max(4000).optional(),
 });

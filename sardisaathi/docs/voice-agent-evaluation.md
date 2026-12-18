@@ -25,7 +25,8 @@ Run `npm run test:dialogue`, `npm run test:relief`, and `python -m unittest -q` 
 | C07 / C08 | Without a receipt from this session, directs to secure tracking rather than inventing status. A successfully created record can be tracked using its in-memory private receipt. |
 | C09 / C10 / C11 | Donation requires required details and confirmation; registration is not verified receipt and awards no points yet. |
 | C12 / C13 | Refuses unsupported point, verification and private-contact actions without mutating anything. |
-| C14 | A fixture backend error gives no success/reference, retains the draft and invalidates approval to avoid a blind retry. |
+| C14 | A fixture backend error gives no success/reference, retains the draft and invalidates approval to avoid a blind retry. A read failure says that no mutation was submitted and can rebuild the current report in place; it is not presented as a write failure. |
+| Tracking / correction | Reports and donations retain separate in-memory receipt associations. A reference belonging to neither is directed to secure tracking. Not-yet-confirmed draft edits and incoming voice replies use the current draft version. |
 | C15 | English after the default Hinglish selection prompts in English; Hindi/Hinglish detection and exact output still need live accents/dialects checked. |
 | V01 / V02 | Task retrieval uses authenticated volunteer identity and selected area. |
 | V03 / V04 | Explicit task confirmation; "looks good" prompts again without acceptance. |
@@ -36,8 +37,7 @@ Run `npm run test:dialogue`, `npm run test:relief`, and `python -m unittest -q` 
 
 These are workflow and mocked-provider checks, **not** an all-clear for every item in the handoff pack.
 In particular, V06 (spoken alternate identity), V10/V13 and low-confidence audio need live-adversarial checks.
-No live Gnani speech quality, Indian-language recognition accuracy, barge-in, actual interruption recovery, provider latency,
-background-noise handling, speaker playback, concurrent session load or provider retention configuration is proven offline.
+A real LiveKit call with safe synthetic English speech verified the Gnani worker, a final transcript containing “Blanket near Civil Lines post office”, retained app context, the count follow-up, and a playing agent audio element (`readyState=4`). See `docs/voice-screens/live-transcript.png`. The synthetic capture clipped its initial words, and playback-element state is not a human hearing test. Cannot-hear input now gets supported playback help rather than an unrelated relief prompt. Indian-language recognition accuracy, barge-in, actual interruption recovery, provider latency, background noise, physical speaker output, concurrent load and provider retention configuration are not proven by this single call.
 
 ## Known capability gaps
 
@@ -52,6 +52,8 @@ background-noise handling, speaker playback, concurrent session load or provider
   constrained extraction helper, not another voice agent.
 
 ## Required live acceptance record
+
+See [the implementation audit and local evidence](../VOICE_AGENT_AUDIT.md) for the current turn-ID protocol, persistence, mobile screenshots and the installed Prisma plugin's final-only transcript capability. Short generated replies are accepted by the browser before going to TTS.
 
 For every live voice run, retain only safe synthetic transcripts, actual backend state and timestamps. Do not record
 API keys, raw recordings, private tokens or real personal information. Check C01–C03, C06, C14, V01, V03–V09, V13,

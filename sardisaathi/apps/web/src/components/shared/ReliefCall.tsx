@@ -3,25 +3,30 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { Room } from 'livekit-client';
-import { Check, ChevronDown, Mic, MicOff, Pencil, Phone, PhoneOff, X } from 'lucide-react';
+import { Check, ChevronDown, Mic, MicOff, Pencil, Phone, PhoneOff, Volume2, X } from 'lucide-react';
 import { AREA_OPTIONS, useSession } from '@/lib/auth/session';
-import { Dialogue, type Answer, type Draft, type Hint } from '@/lib/voice/dialogue';
+import { Dialogue, parseHint, requestedLanguage, type Answer, type Draft, type Hint } from '@/lib/voice/dialogue';
 import { Receipt, type ReceiptData } from './Submission';
 import { human, Tag, time } from './Workspace';
 import type { Language } from '@/lib/voice/speech';
+import { caption } from '@/lib/voice/transcript';
+import { conversationIntent } from '@/lib/voice/conversation';
 
 type Phase =
-  'connecting' | 'listening' | 'working' | 'speaking' | 'typing' | 'review' | 'complete' | 'error';
+  'connecting' | 'listening' | 'working' | 'tool' | 'thinking' | 'speaking' | 'typing' | 'review' | 'complete' | 'lookup-error' | 'error';
 type Line = { role: 'You' | 'Saathi' | 'Seva'; text: string };
 type AgentLine = Line & { role: 'Saathi' | 'Seva' };
 const phaseText: Record<Phase, string> = {
   connecting: 'Connecting…',
   listening: 'Listening…',
   working: 'Checking…',
+  tool: 'Looking up relief information…',
+  thinking: 'Understanding your request…',
   speaking: 'Speaking…',
   typing: 'Ready for your reply',
   review: 'Review before confirming',
   complete: 'Confirmed by the service',
+  'lookup-error': 'Information unavailable',
   error: 'Action not confirmed',
 };
 
@@ -174,8 +179,12 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
   const [mode, setMode] = useState<'idle' | 'voice' | 'text'>('idle');
   const [phase, setPhase] = useState<Phase>('connecting');
   const [muted, setMuted] = useState(false);
+  const [soundBlocked, setSoundBlocked] = useState(false);
   const [message, setMessage] = useState('');
   const [transcript, setTranscript] = useState('');
+  const [partial, setPartial] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const [editingId, setEditingId] = useState<string>();
   const [lines, setLines] = useState<Line[]>([]);
   const [last, setLast] = useState<Answer>();
   const [receipt, setReceipt] = useState<ReceiptData>();
@@ -185,6 +194,8 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
   const preparing = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const audio = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const resultAnchor = useRef<HTMLDivElement>(null);
   const serial = useRef(0);
   const activeRef = useRef(active.current);
   activeRef.current = active.current;
@@ -192,6 +203,14 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
   path.current = page;
   const agentName = volunteer ? 'Seva' : 'Saathi';
   const area = AREA_OPTIONS.find((x) => x.areaId === s.areaId)?.label;
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [lines]);
+  useEffect(() => {
+    if (!last?.pending && !last?.failed && !receipt) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    resultAnchor.current?.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
+  }, [last, receipt]);
 
   function disconnect() {
     serial.current++;
@@ -200,6 +219,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
     room.current = null;
     if (old) void old.disconnect();
     audio.current?.replaceChildren();
+    setSoundBlocked(false);
   }
   function closeSession() {
     disconnect();
@@ -214,7 +234,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
       room.current = null;
       if (r) void r.disconnect();
       audio.current?.replaceChildren();
-      activeRef.current?.close();
+      activeRef.current?.detach();
     },
     [],
   );
@@ -223,32 +243,42 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
     setMode('idle');
     setMuted(false);
     setLast(undefined);
+    setReceipt(undefined);
     setBusy(false);
     setLines([]);
     setTranscript('');
     setMessage('Session ended. Continue below with text or the manual form.');
+    setEditingId(undefined);
   }
   function begin() {
-    const d = new Dialogue(s, volunteer, language);
+    let storage: Storage | undefined;
+    try { storage = window.sessionStorage; } catch { /* Private browser mode. */ }
+    const d = new Dialogue(s, volunteer, language, storage, () => {
+      if (active.current === d) {
+        end();
+        setMessage('Your inactive conversation expired and the draft was cleared.');
+      }
+    });
+    const state = d.context();
     active.current = d;
-    setLines([{ role: agentName, text: d.greeting() }]);
+    activeRef.current = d;
+    setLanguage(state.language);
+    setLines([{ role: agentName, text: d.greeting() }, ...state.recent.flatMap(({user, agent}): Line[] =>
+      [{ role: 'You', text: user }, { role: agentName, text: agent }])]);
     setLast(undefined);
     setReceipt(undefined);
-    setMessage('');
+    setMessage(state.uncertain ? 'Previous action not confirmed. Check its status before retrying.' :
+      state.resumeReview ? `Draft restored: ${state.resumeReview}. Review again before confirming.` :
+      state.recent.length ? 'Resumed your conversation in this tab.' : '');
     return d;
   }
-  function appendUser(text: string) {
-    setLines((prev) => {
-      const user: Line = { role: 'You', text };
-      return prev[prev.length - 1]?.role === 'You' && prev[prev.length - 1].text === text
-        ? prev
-        : [...prev, user].slice(-40);
-    });
-  }
-
   function respond(d: Dialogue, result: Answer, text?: string) {
     if (active.current !== d) return;
-    setLast(result);
+    if (result.languageChange) setLanguage(result.languageChange);
+    setLast(previous => result.conversational ? {
+      ...result, shelters: previous?.shelters, tasks: previous?.tasks, status: previous?.status,
+    } : result);
+    setEditingId(undefined);
     setTranscript('');
     setBusy(false);
     const response: AgentLine = { role: agentName, text: result.say };
@@ -262,8 +292,8 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
     if (result.receipt) setReceipt(result.receipt);
     setPhase(
       result.failed
-        ? 'error'
-        : result.receipt
+        ? result.writeFailed ? 'error' : 'lookup-error'
+        : result.completed || result.receipt
           ? 'complete'
           : result.pending
             ? 'review'
@@ -272,24 +302,30 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
               : 'listening',
     );
   }
-  async function process(d: Dialogue, text: string, hint?: Hint) {
+  async function process(d: Dialogue, text: string, hint?: Hint, turnId?: string, version?: number) {
     if (preparing.current || text.length > 1000 || !text.trim()) return JSON.stringify({ say: '' });
     preparing.current = true;
     setBusy(true);
     setPhase('working');
     setMessage('');
-    appendUser(text);
     try {
-      const result = await d.turn(text.trim(), hint);
+      const result = await d.turn(text.trim(), hint, turnId, version, turnId ? 'voice' : 'text');
+      if (!result.say) return JSON.stringify({ say: '', authoritative: true });
       respond(d, result, text.trim());
       return JSON.stringify({
         say: result.say,
         pending: !!result.pending,
         failed: !!result.failed,
         receipt: !!result.receipt,
+        version: d.context().version,
+        language: d.context().language,
+        authoritative: !!(result.conversational || result.languageChange || result.workflowQuestion || result.link || result.tasks || result.shelters || result.danger || result.audioHelp ||
+          result.evidence || result.completed || result.failed || hint?.intent === 'outside' ||
+          (turnId && d.context().turnId !== turnId)),
       });
     } finally {
       preparing.current = false;
+      if (active.current === d) setBusy(false);
     }
   }
   async function action(run: () => Promise<Answer>) {
@@ -330,7 +366,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
         },
         body: JSON.stringify({
           mode: volunteer ? 'volunteer' : 'citizen',
-          language,
+          language: d.context().language,
           areaId: s.areaId,
         }),
         signal: AbortSignal.timeout(10000),
@@ -344,6 +380,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
       const { Room, RoomEvent, Track } = await import('livekit-client');
       if (serial.current !== generation) return;
       const r = new Room();
+      let receivedAudio = false;
       room.current = r;
       const isCurrent = () => room.current === r;
       function verify(caller: string) {
@@ -353,47 +390,70 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
       r.localParticipant.registerRpcMethod('sardi.read', async (data) => {
         verify(data.callerIdentity);
         const body = JSON.parse(data.payload);
-        return JSON.stringify(await d.read(body.capability, body.required_beds));
+        const state = d.context();
+        const bound = body.sessionId !== undefined;
+        if (bound && (body.sessionId !== state.sessionId || body.turnId !== state.turnId || body.version !== state.version))
+          throw Error('This turn is no longer current.');
+        setPhase('tool');
+        try {
+          return JSON.stringify(await d.read(body.capability, body.required_beds, body.kind, body.reference, bound));
+        } finally {
+          if (isCurrent() && d.context().version === state.version) setPhase(current => current === 'tool' ? 'thinking' : current);
+        }
       });
       r.localParticipant.registerRpcMethod('sardi.reply', async (data) => {
         verify(data.callerIdentity);
         const body = JSON.parse(data.payload);
-        if (typeof body.say !== 'string' || typeof body.utterance !== 'string' || body.say.length > 600 || body.utterance.length > 1000)
+        if (typeof body.say !== 'string' || typeof body.turnId !== 'string' || body.say.length > 600 ||
+            !Number.isInteger(body.version))
           throw new Error('Invalid spoken response');
-        if (active.current === d) {
-          d.annotateReply(body.utterance, body.say);
+        const accepted = active.current === d && d.annotateReply(body.turnId, body.say, body.version);
+        if (accepted) {
           const response: AgentLine = { role: agentName, text: body.say };
           setLines((prev) => prev.at(-1)?.role === agentName
             ? [...prev.slice(0, -1), response]
             : [...prev, response]);
         }
-        return '{}';
+        return JSON.stringify({ accepted });
       });
       r.localParticipant.registerRpcMethod('sardi.context', async (data) => {
         verify(data.callerIdentity);
-        const { utterance } = JSON.parse(data.payload);
-        return JSON.stringify(
-          d.context(
-            path.current,
-            typeof utterance === 'string'
-              ? { user: utterance.slice(0, 1000), agent: last?.say.slice(0, 400) ?? '' }
-              : undefined,
-          ),
-        );
+        const request = JSON.parse(data.payload);
+        if (request.opening === true)
+          return JSON.stringify({ say: d.opening().slice(0, 600) });
+        const context = d.context(path.current);
+        // LiveKit RPC has a 15 KiB payload limit. Bound by bytes for Devanagari too.
+        while (context.recent.length > 1 && new TextEncoder().encode(JSON.stringify(context)).length > 14500)
+          context.recent.shift();
+        const utterance = typeof request.utterance === 'string' ? request.utterance.slice(0, 1000) : '';
+        return JSON.stringify({ ...context, requestedLanguage: requestedLanguage(utterance),
+          conversationIntent: conversationIntent(utterance) });
       });
       r.localParticipant.registerRpcMethod('sardi.turn', async (data) => {
         verify(data.callerIdentity);
         const body = JSON.parse(data.payload);
-        if (typeof body.text !== 'string' || body.text.length > 1000)
+        if (typeof body.text !== 'string' || body.text.length > 1000 ||
+            typeof body.turnId !== 'string' || !/^[\w-]{1,128}$/.test(body.turnId) ||
+            body.sessionId !== d.context().sessionId || !Number.isInteger(body.version))
           throw Error('Invalid utterance');
-        return process(d, body.text.trim(), body.hint);
+        return process(d, body.text.trim(), parseHint(body.hint), body.turnId, body.version);
       });
       r.on(RoomEvent.TrackSubscribed, (track, _publication, participant) => {
         if (isCurrent() && participant.isAgent && track.kind === Track.Kind.Audio) {
+          receivedAudio = true;
           audio.current?.append(track.attach());
+          void enableSound(false);
           clearTimeout(timer.current);
-          setPhase('listening');
+          const state = participant.attributes['lk.agent.state'];
+          if (state === 'speaking' || state === 'listening' || state === 'thinking') setPhase(state);
           setMessage('');
+        }
+      });
+      r.on(RoomEvent.AudioPlaybackStatusChanged, () => {
+        if (isCurrent()) {
+          const blocked = !r.canPlaybackAudio;
+          setSoundBlocked(blocked);
+          if (blocked) setMessage('The browser is blocking audio. Choose Enable sound or continue by text.');
         }
       });
       r.on(RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach((el) => el.remove()));
@@ -404,16 +464,25 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
           participant.isAgent &&
           ['listening', 'thinking', 'speaking'].includes(value)
         ) {
-          setPhase(value === 'thinking' ? 'working' : (value as 'listening' | 'speaking'));
+          setPhase(current => ['review', 'complete', 'error', 'lookup-error', 'tool'].includes(current)
+            ? current : value as 'thinking' | 'listening' | 'speaking');
         }
       });
       r.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
-        if (isCurrent() && participant && !participant.isAgent) {
-          const text = segments
-            .map((x) => x.text)
-            .join(' ')
-            .trim();
-          setTranscript(text.slice(0, 1000));
+        if (isCurrent() && participant?.identity === r.localParticipant.identity) {
+          const segment = segments.at(-1);
+          if (!segment) return;
+          const event = caption(d.context().sessionId, segment);
+          setPartial(event.kind === 'partial');
+          setTranscript(event.text);
+        }
+      });
+      r.on(RoomEvent.ParticipantDisconnected, participant => {
+        if (isCurrent() && participant.isAgent) {
+          disconnect();
+          setMode('text');
+          setPhase('typing');
+          setMessage('The voice worker disconnected. Continue your draft by text.');
         }
       });
       r.on(RoomEvent.Disconnected, () => {
@@ -433,26 +502,47 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
         return;
       }
       timer.current = setTimeout(() => {
-        if (isCurrent()) {
+        if (isCurrent() && !receivedAudio) {
           disconnect();
           setMode('text');
           setPhase('typing');
           setMessage(
-            'The voice service did not respond. Your current draft is available in the text conversation.',
+             'The voice service did not respond. Your current draft is available in the text conversation.',
           );
         }
       }, 30000);
       await r.startAudio();
       if (!isCurrent()) return;
       await r.localParticipant.setMicrophoneEnabled(true);
-    } catch {
+    } catch (err) {
       if (serial.current !== generation) return;
       disconnect();
       setMode('text');
       setPhase('typing');
       setMessage(
-        'Voice or microphone permission is unavailable. You can continue this conversation by text.',
+        err instanceof Error && err.message.startsWith('Voice is unavailable.') ? err.message :
+          'Voice or microphone permission is unavailable. You can continue this conversation by text.',
       );
+    }
+  }
+  async function enableSound(announce = true) {
+    const r = room.current;
+    if (!r) return;
+    try {
+      await r.startAudio();
+      const elements = audio.current?.querySelectorAll('audio') ?? [];
+      await Promise.all([...elements].map(element => element.paused ? element.play().then(() => undefined) : Promise.resolve()));
+      if (room.current !== r) return;
+      setSoundBlocked(!r.canPlaybackAudio);
+      if (announce) {
+        setMessage(!r.canPlaybackAudio
+          ? 'Your browser is still blocking audio. Check its site sound permission or continue by text.'
+          : 'Browser audio is enabled. If you still cannot hear the reply, check your device output and volume.');
+      }
+    } catch {
+      if (room.current !== r) return;
+      setSoundBlocked(true);
+      if (announce) setMessage('Audio playback could not start. Allow sound in browser settings, or continue this conversation by text.');
     }
   }
   async function toggleMute() {
@@ -506,6 +596,9 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
               Audio is processed by Gnani. Please keep private names, phone numbers and tracking
               tokens out of the call.
             </span>
+            <small>{s.apiMode === 'mock' ? 'Demo data · simulated relief service. ' : ''}
+              {s.isAuthenticated ? 'Drafts resume in this tab for 15 minutes. End session to clear.' :
+                'Guest conversations stay on this screen only.'}</small>
           </div>
           {!activeSession ? (
             <div className="agent-start stack">
@@ -546,33 +639,27 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
                   <b>
                     {mode === 'text' && ['listening', 'speaking', 'connecting'].includes(phase)
                       ? 'Ready for your reply'
-                      : phaseText[phase]}
+                       : muted && phase === 'listening' ? 'Microphone muted' : partial && transcript ? 'Transcribing…' : phaseText[phase]}
                   </b>
                   <small>
                     {mode === 'voice'
                       ? muted
                         ? 'Microphone muted'
-                        : 'Voice call active · speak to interrupt'
+                         : phase === 'connecting' ? 'Waiting for the voice service' : 'Voice conversation'
                       : 'Text conversation · same conversation context'}
                   </small>
                 </div>
-                {phase === 'working' && (
-                  <span className="agent-checking">Checking with the relief service</span>
-                )}
               </div>
-              {transcript && <p className="agent-partial">You’re saying: “{transcript}”</p>}
+               {transcript && <p className="agent-partial" role="status">{partial ? 'Hearing' : 'Heard'}: “{transcript}”</p>}
               {lines.length > 0 && (
                 <div
                   className="agent-transcript"
+                  ref={log}
                   role="log"
                   aria-label="Conversation transcript"
                   aria-live="polite"
                 >
-                  <p>
-                    <b>{agentName}</b>
-                    {lines[0].text}
-                  </p>
-                  {lines.slice(1).map((line, i) => (
+                   {lines.map((line, i) => (
                     <p key={i} className={line.role === 'You' ? 'agent-user' : ''}>
                       <b>{line.role}</b>
                       {line.text}
@@ -580,10 +667,24 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
                   ))}
                 </div>
               )}
+              <div ref={resultAnchor} aria-hidden />
               {last?.danger && (
                 <a className="notice danger" href="tel:112">
                   Immediate danger? Call 112 now.
                 </a>
+              )}
+              {active.current?.context().resumeReview && (
+                <button className="quiet" disabled={busy} onClick={() => action(() => volunteer
+                  ? active.current!.turn('Review restored task') : active.current!.editDraft({}))}>
+                  Review restored draft
+                </button>
+              )}
+              {!last?.pending && !last?.completed && !last?.failed && active.current?.context().workflow === 'report' &&
+                active.current.draft().area && (
+                <div className="agent-card">
+                  <b>Report in progress</b>
+                  <p>{active.current.draft().need?.map(human).join(', ')} · {active.current.draft().area}</p>
+                </div>
               )}
               {last?.pending && last.review && (
                 <div className="agent-card agent-review stack">
@@ -592,6 +693,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
                   <p>{last.review}</p>
                   {last.draft && last.reviewKind && (
                     <DraftCard
+                      key={active.current?.context().version}
                       draft={last.draft}
                       kind={last.reviewKind}
                       busy={busy}
@@ -619,10 +721,18 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
                 </div>
               )}
               {last?.failed && (
-                <p className="notice" role="alert">
-                  The service has not confirmed this action. Check the linked screen or the manual
-                  form before trying again.
-                </p>
+                <div className={`notice ${last.writeFailed ? 'danger' : ''}`} role="alert">
+                  <b>{last.writeFailed ? 'Action not confirmed' : 'Information unavailable'}</b>
+                  <p>{last.writeFailed
+                    ? 'Check the record before retrying. Do not send it again blindly.'
+                    : 'Nothing was submitted. Your draft is still here; try the question again.'}</p>
+                  {!last.writeFailed && !volunteer && ['report', 'donate'].includes(active.current?.context().workflow || '') && (
+                    <button className="quiet" type="button" disabled={busy}
+                      onClick={() => action(() => active.current!.editDraft({}))}>
+                      Review my draft
+                    </button>
+                  )}
+                </div>
               )}
               {last?.tasks?.length ? (
                 <div className="agent-tasks">
@@ -641,7 +751,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
                           ? task.instructions.slice(0, 180) + '…'
                           : task.instructions}
                       </p>
-                      {task.status === 'AVAILABLE' && !active.current?.context().pending && (
+                       {last.tasks!.length > 1 && task.status === 'AVAILABLE' && !active.current?.context().pending && (
                         <button
                           className="quiet"
                           disabled={busy}
@@ -698,6 +808,24 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
                 </Link>
               )}
               <div className="agent-actions agent-controls">
+                {active.current?.editableTurn && (
+                  <button className="quiet" disabled={busy} onClick={() => {
+                    if (mode === 'voice') toText();
+                    const previous = lines.findLast(l => l.role === 'You');
+                    if (input.current && previous) {
+                      setEditingId(active.current?.editableTurn);
+                      input.current.value = previous.text;
+                      input.current.focus();
+                      input.current.select();
+                    }
+                  }}>Correct what I said</button>
+                )}
+                {mode === 'voice' && (soundBlocked || last?.audioHelp) && (
+                  <button className={soundBlocked ? 'primary' : 'quiet'} disabled={phase === 'connecting'} onClick={() => void enableSound()}>
+                    <Volume2 size={16} />
+                    Enable sound
+                  </button>
+                )}
                 {mode === 'voice' && (
                   <button
                     className="quiet"
@@ -733,12 +861,18 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
                   const text = String(new FormData(form).get('message') || '').trim();
                   if (text && active.current && !busy) {
                     setTranscript('');
-                    void process(active.current, text);
+                    const d = active.current;
+                    if (editingId) void action(() => d.correct(editingId, text).then(result => {
+                      setLines(prev => [...prev, { role: 'You' as const, text: `Correction: ${text}` }]);
+                      return result;
+                    }));
+                    else void process(d, text);
                     form.reset();
                   }
                 }}
               >
                 <input
+                  ref={input}
                   required
                   name="message"
                   aria-label="Conversation message"
@@ -746,8 +880,8 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
                   placeholder={busy ? 'Checking your request…' : 'Type your message…'}
                   disabled={busy}
                 />
-                <button className="primary" aria-label="Send reply" disabled={busy}>
-                  Send reply
+                <button className="primary" disabled={busy}>
+                   {editingId ? 'Apply correction' : 'Send reply'}
                 </button>
               </form>
             </>

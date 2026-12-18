@@ -46,7 +46,7 @@ export async function POST(req: Request) {
       });
       if (!check.ok) return new Response(null, { status: 401 });
       const person = await check.json();
-      if (!person.userId || (body.mode === 'volunteer' && person.role !== 'VOLUNTEER'))
+      if (!person.userId || person.role !== (body.mode === 'volunteer' ? 'VOLUNTEER' : 'CITIZEN'))
         return new Response(null, { status: 403 });
       identity = person.userId;
     } catch {

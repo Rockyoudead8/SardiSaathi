@@ -26,4 +26,8 @@
 - [x] Guided voice input, private upload/Transcribe/Polly adapters with mocked network checks, and role-scoped Strands tools with offline tests.
 - [x] Use Saathi and Seva as the sole voice controls in their respective modules; add conversation panels, a LiveKit/Gnani worker, role-scoped workflows and offline dialogue tests.
 - [ ] Verify actual Gnani calls with a configured LiveKit instance: microphone playback, interruption recovery, Hindi/English/Hinglish recognition and confirmed backend actions.
+- [x] Repair async voice reads and turn identity, restore scoped drafts, support corrections and ordered choices, deduplicate incident writes, and exercise the mobile panel against the local service. See `VOICE_AGENT_AUDIT.md`.
+- [x] Send workflow questions directly to TTS. In local synthetic English calls the visible-reply-to-first-audio gap fell from 19.4 s to 1.6–1.7 s. The Python extraction shortcut requires a worker restart for live measurement.
+- [x] Handle explicit reply-language requests locally, retain the draft and confirmation, and update the Timbre locale before synthesis. Hindi-to-English acknowledgement checked in Chrome; same-turn locale change checked with the worker fixture.
+- [x] Distinguish incoming microphone checks from playback complaints and typed messages; preserve workflow fields and ordered search references across conversational questions. Added Hindi/English/Hinglish dialogue regressions and checked an English microphone question over LiveKit/Gnani.
 - [ ] AWS owner: validate real Cognito sessions, S3 CORS, uploads, transcription, playback and Strands structured turns with an enabled Bedrock model. Check Hindi, English and Hinglish on target devices.

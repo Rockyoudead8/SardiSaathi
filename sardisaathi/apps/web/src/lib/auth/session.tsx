@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import type { UserRole } from '@sardisaathi/shared-contracts';
+import { forgetConversation } from '../voice/session';
 
 export interface AreaOption {
   areaId: string;
@@ -67,9 +68,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       apiMode: base ? 'api' : 'mock',
       isDemoAuthMode: demo,
       switchDemoSession(next) {
-        if (demo) setIdentity({ role: next, userId: DEMO_USERS[next].userId });
+        if (demo) {
+          if (role !== 'PUBLIC' && role !== next) forgetConversation();
+          setIdentity({ role: next, userId: DEMO_USERS[next].userId });
+        }
       },
       signOut() {
+        forgetConversation();
         setIdentity({ role: 'PUBLIC' });
       },
       async signIn(email, password) {

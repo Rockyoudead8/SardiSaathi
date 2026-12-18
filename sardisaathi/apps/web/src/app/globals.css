@@ -1008,6 +1008,18 @@ footer.wrap {
   color: #9d6714;
   background: #fff4d9;
 }
+.agent-orb.tool > svg {
+  color: #006e88;
+  background: #e2f6fb;
+}
+.agent-orb.thinking > svg {
+  color: #5c46a3;
+  background: #f0edff;
+}
+.agent-orb.lookup-error > svg {
+  color: #9d6714;
+  background: #fff4d9;
+}
 .agent-orb > div {
   display: grid;
   gap: 5px;
@@ -1021,6 +1033,15 @@ footer.wrap {
 .agent-orb.muted > svg {
   color: #6e7a8c;
   background: #edf0f5;
+}
+.notice p {
+  margin: 5px 0 0;
+}
+.notice.danger b {
+  color: #992f2f;
+}
+.notice .quiet {
+  margin-top: 10px;
 }
 .agent-checking {
   margin-left: auto;

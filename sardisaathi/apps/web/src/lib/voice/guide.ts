@@ -36,6 +36,6 @@ export function spokenCount(text: string) {
     /^(four|chaar|चार)$/i,
     /^(five|paanch|पांच|पाँच)$/i,
   ];
-  const value = text.trim().replace(/[.!।]$/, '');
+  const value = text.trim().replace(/[.,!?।]$/, '').replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x966));
   return /^\d{1,3}$/.test(value) ? Number(value) : words.findIndex((w) => w.test(value)) + 1;
 }

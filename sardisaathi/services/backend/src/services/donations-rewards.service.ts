@@ -275,15 +275,30 @@ export class DonationsRewardsService {
     assertDonationTransition(current.status, 'PENDING_VERIFICATION');
 
     const now = new Date().toISOString();
-    const updated = await this.store.update<StoredDonation>(`DONATION#${donationId}`, 'DETAILS', {
-      set: {
-        status: 'PENDING_VERIFICATION',
-        handoverRecordedBy: auth.userId,
-        handoverRecordedAt: now,
-        updatedAt: now,
-      },
+    const changes = {
+      status: 'PENDING_VERIFICATION' as const, handoverRecordedBy: auth.userId,
+      handoverRecordedAt: now, updatedAt: now,
+    };
+    const writes: TransactOperation[] = [{
+      op: 'UPDATE', pk: current.PK, sk: current.SK, set: changes,
       conditions: [{ type: 'EQUALS', attr: 'status', value: current.status }],
-    });
+    }];
+    if (auth.role === 'VOLUNTEER') {
+      const assigned = await this.store.queryGsi('GSI2', `VOLUNTEER#${auth.userId}#TASK`);
+      const task = assigned.find(row => row.donationId === donationId && row.status === 'IN_PROGRESS');
+      if (!task) throw Errors.forbidden('An active pickup assignment is required for this handover.');
+      writes.push({ op: 'CHECK', pk: task.PK, sk: task.SK, conditions: [
+        { type: 'EQUALS', attr: 'assignedVolunteerId', value: auth.userId },
+        { type: 'EQUALS', attr: 'status', value: 'IN_PROGRESS' },
+        { type: 'EQUALS', attr: 'donationId', value: donationId },
+      ] });
+    }
+    try {
+      await this.store.transactWrite(writes);
+    } catch (err) {
+      if (err instanceof ConditionalCheckError) throw Errors.conflict('The assignment or donation status changed.');
+      throw err;
+    }
 
     await recordAuditEvent(this.store, {
       actorId: auth.userId,
@@ -294,7 +309,7 @@ export class DonationsRewardsService {
       details: { receivedAtCollectionPoint: req.receivedAtCollectionPoint, note: req.note },
     });
 
-    return toOperationalDonationView(updated);
+    return toOperationalDonationView({ ...current, ...changes });
   }
 
   /**

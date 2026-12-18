@@ -98,6 +98,8 @@ describe('Operational workflows', () => {
         },
         auth,
       );
+    await expect(d.recordHandover(donationId, { receivedAtCollectionPoint: true }, vol))
+      .rejects.toThrow(/active pickup assignment/);
     await expect(verify(2, admin)).rejects.toThrow(/Someone else/);
     const other = { ...admin, userId: 'other' };
     await expect(verify(4, other)).rejects.toThrow(/exceed/);

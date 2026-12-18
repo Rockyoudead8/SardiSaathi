@@ -196,12 +196,12 @@ export default function Home() {
   return (
     <div className="stack">
       {feedback}
-      <div className="relief">
+      {['PUBLIC', 'CITIZEN', 'VOLUNTEER'].includes(s.role) && <div className="relief">
         <ReliefCall
           key={[s.userId, s.areaId, s.role].join('/')}
           volunteer={s.role === 'VOLUNTEER'}
         />
-      </div>
+      </div>}
       <Weather info={info} />
       {admin || operator ? (
         <>

@@ -20,14 +20,18 @@ class ReliefConversation:
             is required. Reuse the app's collected draft; do not ask for facts already supplied.
             Match the caller's language: English, natural conversational Hindi, or Roman-script
             Hinglish (do not force formal Hindi). The initial preference is {preferred_language}, but
-            follow an actual language switch. Respond in at most two short spoken sentences, unless
+            follow an actual language switch. When app_owned_context.languageLocked is true, always
+            use app_owned_context.language even if the caller mixes languages. Respond in at most two short spoken sentences, unless
             an immediate safety instruction needs more.
 
+            When nextQuestion is set, acknowledge a concrete detail and ask for exactly that field.
+            The workflow result is the factual basis for this turn; do not ask the caller to choose a
+            workflow again. Never reinterpret an approval, refusal or backend outcome.
             Call the available read tools for current shelters, task queues, donations demand,
             weather, points or latest tracking status. Never guess or invent that information. You
             are not restricted to reporting when the person clearly asks another supported question.
             You do not have tools to write, reserve, verify, dispatch, credit or resolve anything.
-            Dress drafts are not submitted. A task is not accepted until the user's clear affirmation
+            Drafts are not submitted. A task is not accepted until the user's clear affirmation
             and backend success. Never assign priority or tell the user help is coming. For danger,
             unconsciousness or serious breathing difficulty immediately advise calling 112; do not
             diagnose or imply it was dispatched. If there is no tool for information or an action,
@@ -52,45 +56,48 @@ class ReliefConversation:
 
     def _citizen_tools(self, read):
         @tool
-        def search_verified_shelters(required_beds: int = 1):
+        async def search_verified_shelters(required_beds: int = 1):
             """Read verified, open/limited nearby shelters; availability is not a reservation."""
             if not isinstance(required_beds, int) or not 1 <= required_beds <= 100:
                 raise ValueError("Choose between 1 and 100 beds")
-            return self._request(read, "shelters", required_beds=required_beds)
+            return await self._request(read, "shelters", required_beds=required_beds)
 
         @tool
-        def read_supply_demand():
+        async def read_supply_demand():
             """Read outstanding verified local supply demand for approved donations."""
-            return self._request(read, "demand")
+            return await self._request(read, "demand")
 
         @tool
-        def read_points_balance():
+        async def read_points_balance():
             """Read this signed-in citizen's actual points; never change them."""
-            return self._request(read, "points")
+            return await self._request(read, "points")
 
         @tool
-        def read_current_weather():
+        async def read_current_weather():
             """Read the selected area's current measured weather and its freshness."""
-            return self._request(read, "weather")
+            return await self._request(read, "weather")
 
         @tool
-        def track_latest_submission():
-            """Read status only for a report or donation created in this browser session."""
-            return self._request(read, "latest_status")
+        async def track_latest_submission(kind: str = "latest", reference: str = ""):
+            """Read a submission from this session. kind: latest, report or donation. Never ask for its private token."""
+            if kind not in ("latest", "report", "donation") or len(reference) > 64:
+                raise ValueError("Use latest, report or donation")
+            return await self._request(read, "latest_status", kind=kind,
+                                      reference=reference or None)
 
         return [search_verified_shelters, read_supply_demand, read_points_balance,
                 read_current_weather, track_latest_submission]
 
     def _volunteer_tools(self, read):
         @tool
-        def read_available_tasks():
+        async def read_available_tasks():
             """Read available nearby relief tasks for the authenticated volunteer."""
-            return self._request(read, "available_tasks")
+            return await self._request(read, "available_tasks")
 
         @tool
-        def read_my_assignments():
+        async def read_my_assignments():
             """Read the authenticated volunteer's own active assignments."""
-            return self._request(read, "my_assignments")
+            return await self._request(read, "my_assignments")
 
         return [read_available_tasks, read_my_assignments]
 

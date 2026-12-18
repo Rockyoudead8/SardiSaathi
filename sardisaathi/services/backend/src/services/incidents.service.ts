@@ -111,17 +111,31 @@ export class IncidentsService {
       updatedAt: now,
     };
 
-    await this.store.put(stored, [{ type: 'NOT_EXISTS' }]);
-
+    const writes: TransactOperation[] = [
+      { op: 'PUT', item: stored, conditions: [{ type: 'NOT_EXISTS' }] },
+    ];
     if (auth.isAuthenticated && auth.userId) {
-      await this.store.put({
+      writes.push({ op: 'PUT', item: {
         PK: `USER#${auth.userId}`,
         SK: `INCIDENT#${now}#${incidentId}`,
         incidentId,
         areaId: req.areaId,
         status: initialStatus,
         createdAt: now,
-      });
+      } });
+    }
+    if (req.idempotencyKey) {
+      writes.push({ op: 'PUT', item: {
+        PK: `IDEMPOTENCY#INCIDENT_CREATE#${auth.userId ?? 'anonymous'}#${req.idempotencyKey}`,
+        SK: 'REQUEST', incidentId, ttlEpoch: Math.floor(Date.now() / 1000) + 86400,
+      }, conditions: [{ type: 'NOT_EXISTS' }] });
+    }
+    try {
+      await this.store.transactWrite(writes);
+    } catch (err) {
+      if (req.idempotencyKey && err instanceof ConditionalCheckError)
+        throw Errors.conflict('This report request has already been recorded. Check the original receipt.');
+      throw err;
     }
 
     logInfo('incident_created', {

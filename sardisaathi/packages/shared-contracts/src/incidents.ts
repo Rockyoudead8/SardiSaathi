@@ -14,6 +14,7 @@ export interface VulnerabilitySignals {
 }
 
 export interface CreateIncidentRequest {
+  idempotencyKey?: string;
   areaId: string;
   approximateLocation: string;
   exactLandmarkOpsOnly?: string;

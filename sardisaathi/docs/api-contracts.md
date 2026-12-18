@@ -43,6 +43,8 @@ Use a configured area ID such as `delhi-north-demo`. Weather measurements can be
 | PATCH | `/incidents/{id}/status` | Validated state transition (`RESOLVED` restricted to `ADMIN`/`NGO`) | `ADMIN`, `NGO`, `VOLUNTEER` |
 | POST | `/incidents/{id}/verify` | `VERIFY`, `MARK_DUPLICATE`, `ESCALATE_MEDICAL`, `REJECT` | `ADMIN`, `NGO` |
 
+Incident creation accepts an optional UUID `idempotencyKey`. The first request atomically stores the report, its authenticated-owner index (when applicable), and a caller-scoped deduplication marker with a 24-hour TTL. Reusing a still-present key returns `409` without issuing another tracking token. Older callers do not need to send the field.
+
 ## 3. Shelters & Reservations (Admin/NGO capability)
 
 | Method | Path | Purpose | Access |
@@ -79,6 +81,8 @@ Use a configured area ID such as `delhi-north-demo`. Weather measurements can be
 | GET | `/rewards/balance` | Authenticated user's SardiPoints balance | Authenticated |
 | GET | `/rewards/ledger` | Append-only reward transactions | Authenticated |
 | GET | `/rewards/catalogue` | Simulated demo rewards (`demoOnly: true`, `redeemable: false`) | Public |
+
+Volunteer donation handover requires an in-progress assignment for that donation. The backend checks assignment ownership and status in the same transaction as the handover. Coordinator roles retain their existing handover access.
 
 ## 6. Voice & Evidence URLs
 
