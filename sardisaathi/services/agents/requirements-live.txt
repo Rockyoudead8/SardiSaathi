@@ -1,0 +1,4 @@
+-r requirements.txt
+strands-agents[openai]==1.70.0
+livekit-agents[silero,openai]==1.9.5
+livekit-plugins-gnani==1.9.5

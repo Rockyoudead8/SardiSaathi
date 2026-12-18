@@ -80,7 +80,11 @@ function buildHeaders(
   return headers;
 }
 
-async function requestJson<T>(path: string, session: SessionState, init?: RequestInit): Promise<T> {
+export async function requestJson<T>(
+  path: string,
+  session: SessionState,
+  init?: RequestInit,
+): Promise<T> {
   const res = await fetch(`${getBaseUrl()}${path}`, {
     signal: AbortSignal.timeout(15000),
     ...init,
@@ -113,7 +117,7 @@ async function requestJson<T>(path: string, session: SessionState, init?: Reques
 // Mutable session-local mock store so Admin actions in pure mock mode visibly persist during review
 const mockIncidentsState = MOCK_INCIDENTS;
 const mockSheltersState = MOCK_SHELTERS;
-const mockDonationsState = [...MOCK_DONATIONS];
+const mockDonationsState = MOCK_DONATIONS;
 const mockTasksState = MOCK_TASKS;
 
 export const apiClient = {
@@ -612,7 +616,17 @@ export const apiClient = {
 
   async listNearbyTasks(session: SessionState): Promise<ApiResult<TaskRecord[]>> {
     if (session.apiMode === 'mock') {
-      return { data: mockTasksState.filter((t) => t.areaId === session.areaId), isMockMode: true };
+      return {
+        data: mockTasksState.filter(
+          (t) =>
+            t.areaId === session.areaId &&
+            (session.role !== 'VOLUNTEER' ||
+              t.status === 'AVAILABLE' ||
+              (t.assignedVolunteerId === session.userId &&
+                !['CANCELLED', 'COMPLETED'].includes(t.status))),
+        ),
+        isMockMode: true,
+      };
     }
     const res = await requestJson<{ items: TaskRecord[] }>(
       `/tasks/nearby?areaId=${encodeURIComponent(session.areaId)}`,
@@ -625,7 +639,13 @@ export const apiClient = {
     if (session.apiMode === 'mock') {
       const task = mockTasksState.find((t) => t.taskId === id);
       if (!task) throw Error('Task unavailable');
-      return task;
+      if (
+        session.role === 'VOLUNTEER' &&
+        task.status !== 'AVAILABLE' &&
+        task.assignedVolunteerId !== session.userId
+      )
+        throw Error('Task no longer available.');
+      return { ...task };
     }
     return requestJson<TaskRecord>('/tasks/' + encodeURIComponent(id), session);
   },

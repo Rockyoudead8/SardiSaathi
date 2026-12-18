@@ -822,3 +822,363 @@ footer.wrap {
     height: 250px;
   }
 }
+/* Relief workflows and role-specific voice surfaces. */
+.relief {
+  overflow-wrap: anywhere;
+}
+.relief .stack {
+  gap: 15px;
+}
+.relief .primary,
+.relief .quiet {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+.relief .voicebox {
+  padding: 20px;
+  background: linear-gradient(120deg, #e8efff, #eef8fb);
+  border: 1px solid #d3e0f9;
+  border-radius: 16px;
+}
+.voicebox select {
+  width: auto;
+  margin: 0;
+}
+.relief .choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  gap: 8px;
+}
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  padding: 12px;
+  cursor: pointer;
+}
+.choices label:has(:checked) {
+  background: #eef3ff;
+  color: #1e439f;
+  border-color: #89a6ee;
+}
+.relief .taskpick {
+  width: 100%;
+  text-align: left;
+  border-radius: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+}
+.relief .taskpick[aria-pressed='true'] {
+  background: #f0f5ff;
+  border-color: var(--blue);
+}
+.relief .tag {
+  white-space: normal;
+}
+.relief .receipt {
+  font-family: monospace;
+  user-select: all;
+  display: block;
+  padding: 12px;
+  background: #f3f6fc;
+  border-radius: 8px;
+}
+.relief .voicebox p {
+  font-size: 16px;
+}
+.relief .panel {
+  overflow-wrap: anywhere;
+}
+.relief .row {
+  flex-wrap: wrap;
+}
+.relief .line > input[type='checkbox'] {
+  flex: none;
+}
+.agent-shell {
+  padding: 0;
+  overflow: hidden;
+  border-color: #d4dfee;
+}
+.agent-header {
+  align-items: center;
+  padding: 19px 22px;
+  background: #fff;
+}
+.agent-title {
+  flex: 1;
+  min-width: 0;
+}
+.agent-title h2 {
+  font-size: 25px;
+  line-height: 1.1;
+  margin: 4px 0 6px;
+  letter-spacing: -0.6px;
+}
+.agent-title p {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0;
+}
+.agent-avatar {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  color: var(--blue);
+  background: #eaf0ff;
+}
+.agent-toggle {
+  flex-shrink: 0;
+}
+.agent-body {
+  border-top: 1px solid #e5eaf4;
+  padding: 23px;
+  background: #f8faff;
+}
+.agent-meta,
+.agent-meta span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  color: #52647f;
+  font-size: 12px;
+  font-weight: 650;
+}
+.agent-meta span::before {
+  content: '•';
+  color: #9fb4de;
+  margin-right: 6px;
+}
+.agent-note {
+  display: grid;
+  gap: 4px;
+  padding: 12px 15px;
+  background: #eef3fc;
+  border-radius: 9px;
+  color: #5d6b83;
+  font-size: 12px;
+}
+.agent-note span:first-child {
+  color: #324569;
+}
+.agent-start {
+  padding-top: 2px;
+}
+.agent-start label {
+  max-width: 230px;
+}
+.agent-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.agent-orb {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 22px 19px;
+  border: 1px solid #d6e0f5;
+  background: #fff;
+  border-radius: 13px;
+}
+.agent-orb > svg {
+  width: 60px;
+  height: 60px;
+  padding: 16px;
+  border-radius: 50%;
+  color: #204bb0;
+  background: #ebf0ff;
+}
+.agent-orb.listening > svg {
+  color: #007965;
+  background: #e1f5ee;
+}
+.agent-orb.speaking > svg {
+  color: #6252ae;
+  background: #eee9ff;
+}
+.agent-orb.working > svg {
+  color: #9d6714;
+  background: #fff4d9;
+}
+.agent-orb > div {
+  display: grid;
+  gap: 5px;
+}
+.agent-orb b {
+  font-size: 18px;
+}
+.agent-orb small {
+  color: var(--muted);
+}
+.agent-orb.muted > svg {
+  color: #6e7a8c;
+  background: #edf0f5;
+}
+.agent-checking {
+  margin-left: auto;
+  max-width: 150px;
+  color: #846122;
+  font-size: 12px;
+  text-align: right;
+}
+.agent-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  max-height: 370px;
+  overflow-y: auto;
+  padding: 3px 2px;
+}
+.agent-transcript p {
+  width: fit-content;
+  max-width: 90%;
+  padding: 10px 13px;
+  border-radius: 5px 12px 12px 12px;
+  background: #fff;
+  border: 1px solid #e4e9f3;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.agent-transcript b {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--blue);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.agent-transcript .agent-user {
+  margin-left: auto;
+  border-color: #d3e1ff;
+  border-radius: 12px 5px 12px 12px;
+  background: #eaf0ff;
+}
+.agent-partial {
+  padding: 9px 13px;
+  border-left: 3px solid #8ab7e5;
+  color: #56667d;
+  font-size: 13px;
+}
+.agent-card {
+  padding: 16px;
+  border: 1px solid #dce4f3;
+  background: #fff;
+  border-radius: 11px;
+}
+.agent-card h3 {
+  margin: 0;
+}
+.agent-review > .tag {
+  color: #765608;
+  background: #fff2cd;
+}
+.agent-review > .agent-card {
+  border-color: #e7e9f1;
+  padding: 13px;
+  background: #fafbfe;
+}
+.agent-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+  margin: 0;
+}
+.agent-facts dt {
+  color: #6e7a90;
+  font-size: 11px;
+  font-weight: 650;
+}
+.agent-facts dd {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.agent-tasks {
+  display: grid;
+  gap: 10px;
+}
+.agent-tasks p {
+  font-size: 13px;
+  color: #4d5a70;
+}
+.agent-controls {
+  padding-top: 3px;
+}
+.agent-input {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.agent-input input {
+  margin: 0;
+  min-height: 44px;
+}
+.agent-input .primary {
+  min-height: 44px;
+}
+.agent-notice {
+  color: #52617c;
+  font-size: 13px;
+}
+.desktop-only {
+  display: initial;
+}
+@media (max-width: 620px) {
+  .agent-header {
+    padding: 15px;
+    align-items: flex-start;
+  }
+  .agent-avatar {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+    border-radius: 13px;
+  }
+  .agent-title h2 {
+    font-size: 22px;
+  }
+  .agent-title p {
+    display: none;
+  }
+  .agent-toggle {
+    padding: 9px;
+    font-size: 12px;
+  }
+  .agent-body {
+    padding: 17px 15px;
+  }
+  .agent-facts {
+    grid-template-columns: 1fr 1fr;
+  }
+  .agent-facts > div:nth-child(odd) {
+    grid-column: span 2;
+  }
+  .agent-transcript p {
+    max-width: 97%;
+  }
+  .agent-orb {
+    padding: 17px 14px;
+  }
+  .agent-orb > svg {
+    width: 45px;
+    height: 45px;
+    padding: 12px;
+  }
+  .agent-checking {
+    display: none;
+  }
+  .agent-input {
+    gap: 7px;
+  }
+  .agent-edit .line > label {
+    flex: 1;
+  }
+}

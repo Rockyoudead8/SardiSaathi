@@ -31,6 +31,7 @@ import {
 } from '@/components/shared/Workspace';
 import { AreaMap } from '@/components/shared/AreaMap';
 import { Skyline } from '@/components/shared/Skyline';
+import { ReliefCall } from '@/components/shared/ReliefCall';
 import type { IntelligenceOverviewResponse as Overview } from '@sardisaathi/shared-contracts';
 
 function Weather({ info }: { info: Overview }) {
@@ -136,7 +137,30 @@ export default function Home() {
       demand,
     };
   }, true);
-  if (!data) return feedback;
+  if (!data)
+    return (
+      <div className="stack">
+        {feedback}
+        {['PUBLIC', 'CITIZEN', 'VOLUNTEER'].includes(s.role) && (
+          <div className="relief">
+            <ReliefCall
+              key={[s.userId, s.areaId, s.role].join('/')}
+              volunteer={s.role === 'VOLUNTEER'}
+            />
+          </div>
+        )}
+        {['PUBLIC', 'CITIZEN'].includes(s.role) && (
+          <Link className="primary" href="/citizen/report">
+            Report a need
+          </Link>
+        )}
+        {s.role === 'VOLUNTEER' && (
+          <Link className="primary" href="/volunteer/tasks">
+            Volunteer tasks
+          </Link>
+        )}
+      </div>
+    );
   const { info, map, reports, people, gifts, jobs, beds, points, demand } = data;
   const stats = info.incidentSummary,
     capacity = info.shelterSummary,
@@ -172,6 +196,12 @@ export default function Home() {
   return (
     <div className="stack">
       {feedback}
+      <div className="relief">
+        <ReliefCall
+          key={[s.userId, s.areaId, s.role].join('/')}
+          volunteer={s.role === 'VOLUNTEER'}
+        />
+      </div>
       <Weather info={info} />
       {admin || operator ? (
         <>
@@ -202,24 +232,27 @@ export default function Home() {
       ) : (
         <div className="shortcuts">
           {(vol
-            ? ['Volunteer tasks', 'Active assignments', 'Voice assistant']
+            ? ['Volunteer tasks', 'Active assignments']
             : [
                 'Report a need',
                 'Find shelter',
                 'Donate supplies',
-                ...(points != null ? ['Track reports', points + ' SardiPoints'] : []),
+                'Track reports & donations',
+                ...(points != null ? [points + ' SardiPoints'] : []),
               ]
-          ).map((label, i) =>
-            i === 1 && !vol ? (
-              <a key={label} className="primary" href="#shelters">
-                {label} ↓
-              </a>
-            ) : (
-              <Link className="soon" key={label} href={vol ? '/volunteer' : '/citizen'}>
-                {label} <small>Coming soon</small>
-              </Link>
-            ),
-          )}
+          ).map((label, i) => (
+            <Link
+              className={i === 0 ? 'primary' : 'quiet'}
+              key={label}
+              href={
+                vol
+                  ? '/volunteer/' + ['tasks', 'assignments'][i]
+                  : '/citizen/' + ['report', 'shelters', 'donations', 'track', 'rewards'][i]
+              }
+            >
+              {label} <ArrowUpRight size={16} />
+            </Link>
+          ))}
         </div>
       )}
       <div className="split">

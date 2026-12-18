@@ -1,6 +1,6 @@
 # SardiSaathi
 
-A cold-wave relief coordination PWA for citizens, volunteers and NGO teams. This build covers the shared home, operations dashboard, backend, contracts and local AWS packaging. Lucky's two frontend routes are integration placeholders. No voice agents are included.
+A cold-wave relief coordination PWA for citizens, volunteers and NGO teams. Includes citizen and volunteer workflows, the operations dashboard, typed APIs, guided voice input and optional [Strands assistants](docs/ai-agents.md).
 
 ## Run the integrated demo
 
@@ -19,11 +19,11 @@ Weather comes from Open-Meteo when available. Leaflet loads OpenStreetMap tiles 
 
 ## Demo walkthrough
 
-1. Open the public home. Inspect the forecast, verified shelter pins and donation demand. Public visitors cannot see individual incident pins.
-2. Switch to Admin. Open **Incidents** and select **Kashmere Gate metro**. Review the priority factors and click **Verify report**. Add instructions and publish the task. Inspect **Dispatch** to see the available task.
-3. A volunteer must explicitly accept the task, mark it in progress and submit evidence via the API. The browser test performs these calls with a synthetic volunteer and evidence reference. Return to incident review, check evidence and verify the resolution. To reassign, cancel the active task in Dispatch and publish another from the incident.
+1. From the public or Citizen home choose **Report a need**. Try “बाहर एक बुजुर्ग को कंबल चाहिए” with Hindi speech or type it and select **Suggest needs from description**. Enter a general location and count, review and confirm. Copy both receipt values before leaving. Under **Track status**, paste both into Reference or enter them separately.
+2. Use **Home** before switching roles, or use separate tabs for each role. As Admin, open **Incidents**, find the new report by ID and click **Verify report**. Add instructions and publish the task. Inspect **Dispatch** to see the available task.
+3. As Volunteer open **Volunteer tasks**, choose the task, **Accept task** and **Confirm acceptance**. Open assignments, start the task, record supplies and attach a synthetic photo. The local demo records a simulated reference only. Return as Admin to review the evidence and verify resolution. Check the citizen tracking status again. If blocked, request reassignment instead; the coordinator cancels and redispatches.
 4. Open **Shelters** to update capacity or adjust stock. A negative quantity removes supplies. Add a reason for the audit log.
-5. In **Donations**, open the four-blanket receipt. Verify two new blankets. The demo policy credits 120 SardiPoints to the donor once. Switch to Citizen and return home to see the balance. These points have no cash value.
+5. As Citizen register two new blankets for pickup. As Admin, publish the pickup under **Donations**. As Volunteer, accept, start and record physical handover at the collection point. Submit evidence for task review. As Admin verify actual quantities and condition in **Donations**. Check **SardiPoints** as Citizen for the credit and simulated rewards. Anonymous donations earn no points.
 6. **Analytics** shows recent reports by day and priority, resource gaps, verified activity and a situation summary. Switch to East Delhi for an empty queue.
 
 ## Verification
@@ -34,10 +34,13 @@ Run these checks with the dev server stopped. Rebuilding shared contracts can re
 npm run lint
 npm run typecheck
 npm test
+npm run test:speech
 npm run build
 ```
 
 For a browser check start a fresh `npm run dev`, then run `npm run test:browser` in a second terminal. It uses installed Chrome via Playwright Core and changes the local demo state. Restart the demo before repeating. Set BROWSER_CHANNEL to msedge for installed Edge. The integrated test uses localhost only for API writes.
+
+Run `npm run test:relief` against the integrated demo for the cross-role report, evidence, donation and tracking walkthrough. The Chrome test supplies a synthetic microphone and a fixed Hindi transcript. `test:speech` uses mocked network responses. Neither proves live AWS speech or real-device recognition quality.
 
 ## Team integration
 
@@ -46,8 +49,8 @@ For a browser check start a fresh `npm run dev`, then run `npm run test:browser`
 | packages/shared-contracts | Request, response and fixture types |
 | services/backend | SAM, Lambda APIs, DynamoDB, Cognito, private S3, weather and role checks |
 | apps/web | Shared navigation, home, map and Admin/NGO operations |
-| apps/web/src/app/citizen and volunteer | Lucky's existing placeholders |
-| services/agents | Reserved for Lucky |
+| apps/web/src/app/citizen and volunteer | Reporting, tracking, shelter discovery, contributions, volunteer tasks and assignments |
+| services/agents | Role-scoped Strands tools, structured turns and offline tests |
 
 Use [API contracts](docs/api-contracts.md) and the [data model](docs/database-schema.md). For UI-only development, `npm run dev:web` with no API URL uses browser fixtures. The mock adapter resets on reload and approximates derived counts. Use the integrated demo to test business logic. The separate API command is `npm run dev:backend`.
 

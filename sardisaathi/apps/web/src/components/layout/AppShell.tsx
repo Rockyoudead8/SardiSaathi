@@ -55,16 +55,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ([page]) => !page || ops || (operator && ['shelters', 'donations'].includes(page)),
   );
   const page = path.split('/')[2] || '';
-  const title =
-    page === 'incidents' && path.split('/')[3]
-      ? 'Incident review'
-      : page
-        ? nav.find((n) => n[0] === page)?.[1]
-        : ops || operator
-          ? 'Response overview'
-          : r === 'VOLUNTEER'
-            ? 'Volunteer overview'
-            : 'Cold wave overview';
+  const title = path.startsWith('/citizen')
+    ? 'Citizen services'
+    : path.startsWith('/volunteer')
+      ? 'Volunteer workspace'
+      : page === 'incidents' && path.split('/')[3]
+        ? 'Incident review'
+        : page
+          ? nav.find((n) => n[0] === page)?.[1]
+          : ops || operator
+            ? 'Response overview'
+            : r === 'VOLUNTEER'
+              ? 'Volunteer overview'
+              : 'Cold wave overview';
   const blocked =
     path.startsWith('/admin') && (!(ops || operator) || !allowed.some((n) => n[0] === page));
   return (
