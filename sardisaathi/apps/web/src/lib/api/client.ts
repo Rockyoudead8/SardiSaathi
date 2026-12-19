@@ -78,6 +78,60 @@ function buildHeaders(
   return headers;
 }
 
+export function watchLocalQueue(
+  session: SessionState,
+  refresh: () => void,
+  setConnected: (connected: boolean) => void,
+) {
+  const base = getBaseUrl();
+  if (
+    !session.isDemoAuthMode ||
+    session.apiMode !== 'api' ||
+    !session.userId ||
+    !['ADMIN', 'NGO', 'VOLUNTEER'].includes(session.role) ||
+    !/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(base)
+  ) return;
+
+  const controller = new AbortController();
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  async function connect() {
+    try {
+      const response = await fetch(base + '/local-queue-updates', {
+        headers: buildHeaders(session),
+        signal: controller.signal,
+        cache: 'no-store',
+      });
+      if (!response.ok || !response.body) return;
+      setConnected(true);
+      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      let buffer = '';
+      try {
+        while (!controller.signal.aborted) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          const messages = (buffer + value).split('\n\n');
+          buffer = messages.pop() ?? '';
+          if (messages.includes('data: refresh')) refresh();
+        }
+      } finally {
+        reader.releaseLock();
+      }
+    } catch {
+      // Normal queue refreshes continue if the local stream is unavailable.
+    } finally {
+      if (!controller.signal.aborted) {
+        setConnected(false);
+        retry = setTimeout(() => void connect(), 3000);
+      }
+    }
+  }
+  void connect();
+  return () => {
+    clearTimeout(retry);
+    controller.abort();
+  };
+}
+
 export async function requestJson<T>(
   path: string,
   session: SessionState,
@@ -280,8 +334,20 @@ export const apiClient = {
     if (session.apiMode === 'mock') {
       const found = mockIncidentsState.find((i) => i.incidentId === id);
       if (!found) throw new ApiClientError(404, 'NOT_FOUND', `Incident ${id} not found`);
+      const now = new Date().toISOString();
+      const task = mockTasksState.find((item) => item.taskId === found.assignedTaskId);
+      if (body.status === 'RESOLVED' && task) {
+        const latest = task.progressNotes.at(-1);
+        const reviewedAt = latest?.handoff?.outcome === 'DELIVERED' ? latest.timestamp : undefined;
+        if (task.status !== 'EVIDENCE_SUBMITTED' || !task.evidenceObjectKey ||
+            reviewedAt !== body.reviewedHandoffAt)
+          throw Error('Review the current evidence before verifying delivery.');
+        task.status = 'COMPLETED';
+        task.updatedAt = now;
+        found.coordinatorFollowUp = false;
+      }
       found.status = body.status;
-      found.updatedAt = new Date().toISOString();
+      found.updatedAt = now;
       return { data: { ...found }, isMockMode: true };
     }
     return {
@@ -602,12 +668,20 @@ export const apiClient = {
     };
   },
 
-  async listNearbyVolunteers(session: SessionState): Promise<ApiResult<VolunteerProfile[]>> {
+  async listNearbyVolunteers(
+    session: SessionState,
+    includeOffDuty = false,
+  ): Promise<ApiResult<VolunteerProfile[]>> {
     if (session.apiMode === 'mock') {
-      return { data: MOCK_VOLUNTEERS.filter((v) => v.areaId === session.areaId), isMockMode: true };
+      return {
+        data: MOCK_VOLUNTEERS.filter((v) => v.areaId === session.areaId && (v.available || includeOffDuty)),
+        isMockMode: true,
+      };
     }
+    const query = new URLSearchParams({ areaId: session.areaId });
+    if (includeOffDuty) query.set('includeOffDuty', 'true');
     const res = await requestJson<{ items: VolunteerProfile[] }>(
-      `/volunteers/nearby?areaId=${encodeURIComponent(session.areaId)}`,
+      `/volunteers/nearby?${query}`,
       session,
     );
     return { data: res.items, isMockMode: false };
@@ -620,11 +694,10 @@ export const apiClient = {
         onDuty: profile?.available, dutyArea: profile?.areaId,
         data: mockTasksState.filter(
           (t) =>
-            t.areaId === session.areaId &&
-            (session.role !== 'VOLUNTEER' ||
-              t.status === 'AVAILABLE' ||
-              (t.assignedVolunteerId === session.userId &&
-                !['CANCELLED', 'COMPLETED'].includes(t.status))),
+            (t.areaId === session.areaId &&
+              (session.role !== 'VOLUNTEER' || t.status === 'AVAILABLE')) ||
+            (session.role === 'VOLUNTEER' && t.assignedVolunteerId === session.userId &&
+              !['CANCELLED', 'COMPLETED'].includes(t.status)),
         ),
         isMockMode: true,
       };
@@ -646,7 +719,10 @@ export const apiClient = {
         task.assignedVolunteerId !== session.userId
       )
         throw Error('Task no longer available.');
-      return { ...task };
+      return {
+        ...task,
+        evidenceDownloadUrl: task.evidenceObjectKey ? 'https://local-s3-stub.invalid/evidence' : undefined,
+      };
     }
     return requestJson<TaskRecord>('/tasks/' + encodeURIComponent(id), session);
   },
@@ -654,20 +730,37 @@ export const apiClient = {
     session: SessionState,
     id: string,
     status: 'CANCELLED' | 'COMPLETED' | 'IN_PROGRESS',
+    note?: string,
   ) {
     if (session.apiMode === 'mock') {
-      const task = await this.getTask(session, id);
+      const task = mockTasksState.find((item) => item.taskId === id);
+      if (!task) throw Error('Task unavailable');
+      const wasBlocked = task.status === 'REASSIGNMENT_REQUESTED';
       task.status = status;
+      task.updatedAt = new Date().toISOString();
+      task.progressNotes.push({
+        timestamp: task.updatedAt,
+        actorId: session.userId!,
+        note: note || `Status changed to ${status}`,
+        status,
+      });
       const incident = mockIncidentsState.find((i) => i.assignedTaskId === id);
-      if (incident && status === 'CANCELLED') {
-        incident.assignedTaskId = undefined;
-        incident.status = 'ASSISTANCE_REQUIRED';
+      if (incident) {
+        if (status === 'CANCELLED') {
+          incident.assignedTaskId = undefined;
+          if (wasBlocked) incident.lastBlockedTaskId = task.taskId;
+          incident.status = 'ASSISTANCE_REQUIRED';
+        } else if (status === 'IN_PROGRESS') {
+          incident.status = 'IN_PROGRESS';
+        }
+        incident.coordinatorFollowUp = false;
+        incident.updatedAt = task.updatedAt;
       }
-      return task;
+      return { ...task };
     }
     return requestJson<TaskRecord>('/tasks/' + encodeURIComponent(id) + '/status', session, {
       method: 'PATCH',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, note }),
     });
   },
   async createTask(session: SessionState, body: CreateTaskRequest): Promise<ApiResult<TaskRecord>> {

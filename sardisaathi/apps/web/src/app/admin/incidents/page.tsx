@@ -1,8 +1,8 @@
 'use client';
 import { useState } from 'react';
-import { useData, queue, closed, Panel, IncidentRows } from '@/components/shared/Workspace';
+import { useData, ACTIVE_QUEUE_REFRESH_MS, queue, closed, Panel, IncidentRows } from '@/components/shared/Workspace';
 export default function Incidents() {
-  const { data, feedback } = useData(queue, true),
+  const { data, feedback } = useData(queue, ACTIVE_QUEUE_REFRESH_MS),
     [q, search] = useState(''),
     [view, select] = useState('Active');
   return (

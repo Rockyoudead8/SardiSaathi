@@ -63,7 +63,7 @@ Incident creation accepts an optional UUID `idempotencyKey`. The first request a
 
 | Method | Path | Purpose | Access |
 |---|---|---|---|
-| GET | `/volunteers/nearby?areaId=...` | Available volunteers | `ADMIN`, `NGO` |
+| GET | `/volunteers/nearby?areaId=...` | Available volunteers. Add `includeOffDuty=true` for the full shift roster. | `ADMIN`, `NGO` |
 | PUT | `/volunteers/profile` | Upsert own volunteer profile (identity derived from JWT) | `VOLUNTEER`, `ADMIN` |
 | GET | `/tasks/nearby?areaId=...` | Ranked available + assigned tasks for volunteers. Coordinators supplying areaId see all area tasks | `VOLUNTEER`, `ADMIN`, `NGO` |
 | POST | `/tasks` | Create assistance/pickup/delivery task | `ADMIN`, `NGO` |
@@ -71,6 +71,8 @@ Incident creation accepts an optional UUID `idempotencyKey`. The first request a
 | POST | `/tasks/{id}/accept` | Conditional claim (`explicitConfirmation: true` required) | `VOLUNTEER` |
 | PATCH | `/tasks/{id}/status` | Progress update (`IN_PROGRESS`, `REASSIGNMENT_REQUESTED`, `CANCELLED`). Admin/NGO can also approve standalone evidence with `COMPLETED` | Assigned `VOLUNTEER` / `ADMIN` / `NGO` |
 | POST | `/tasks/{id}/complete` | Submit private `evidence/*` key; transitions incident to `RESOLUTION_PENDING_VERIFICATION` | Assigned `VOLUNTEER` |
+
+For an incident-linked assistance task, the assigned volunteer can include a `handoffBlockReason` with `REASSIGNMENT_REQUESTED`. Partial deliveries and other unlisted issues require an explanatory note for the coordinator. When submitting a completed handoff, send `handoffDelivered: true` with the private evidence key and record the actual blanket count if the task requires blankets. The coordinator must send the reviewed progress entry’s timestamp as `reviewedHandoffAt` when resolving that incident. Structured handoff submission and resolution check that a private photo is available in evidence storage. Resolution also checks that the reviewed submission is current. Token-based incident tracking exposes only a `coordinatorFollowUp` flag for blocked work.
 
 ## 5. Donations & SardiPoints
 

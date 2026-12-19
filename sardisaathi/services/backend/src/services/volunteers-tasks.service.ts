@@ -1,5 +1,6 @@
 import type { StoredIncident } from '../domain/privacy.js';
 import crypto from 'node:crypto';
+import { isAssistanceHandoff } from '@sardisaathi/shared-contracts';
 import type {
   AcceptTaskRequest,
   CompleteTaskRequest,
@@ -71,14 +72,18 @@ export class VolunteersTasksService {
     return profile;
   }
 
-  async listNearbyVolunteers(auth: AuthContext, areaId?: string): Promise<VolunteerProfile[]> {
+  async listNearbyVolunteers(
+    auth: AuthContext,
+    areaId?: string,
+    includeOffDuty = false,
+  ): Promise<VolunteerProfile[]> {
     requireRole(auth, ['ADMIN', 'NGO']);
 
     const items = areaId
       ? await this.store.queryGsi<StoredVolunteer>('GSI3', `AREA#${areaId}#VOLUNTEER`)
       : await this.store.queryGsi<StoredVolunteer>('GSI1', 'VOLUNTEER_ALL');
 
-    return items.filter((v) => v.available);
+    return includeOffDuty ? items : items.filter((v) => v.available);
   }
 
   async setAvailability(auth: AuthContext, available: boolean): Promise<VolunteerProfile> {
@@ -197,10 +202,13 @@ export class VolunteersTasksService {
     ]);
 
     const mergedMap = new Map<string, StoredTask>();
-    for (const t of [...available, ...assigned]) {
-      if (areaId && t.areaId !== areaId) continue;
-      if (['CANCELLED', 'COMPLETED'].includes(t.status)) continue;
-      mergedMap.set(t.taskId, t);
+    for (const task of available) {
+      if (task.status === 'AVAILABLE' && (!areaId || task.areaId === areaId))
+        mergedMap.set(task.taskId, task);
+    }
+    for (const task of assigned) {
+      if (!['CANCELLED', 'COMPLETED'].includes(task.status))
+        mergedMap.set(task.taskId, task);
     }
 
     return { items: rankTasksForVolunteer([...mergedMap.values()], volunteer), onDuty: volunteer?.available, dutyArea: volunteer?.areaId };
@@ -322,6 +330,22 @@ export class VolunteersTasksService {
       throw Errors.forbidden('Only the assigned volunteer or Admin/NGO can update this task');
     }
 
+    if (
+      req.handoffBlockReason &&
+      (auth.role !== 'VOLUNTEER' ||
+        !isAssistanceHandoff(current) ||
+        req.status !== 'REASSIGNMENT_REQUESTED')
+    ) {
+      throw Errors.validation('Only the assigned volunteer can report a blocked assistance handoff');
+    }
+    if (
+      req.handoffBlockReason &&
+      ['OTHER', 'PARTIAL_DELIVERY'].includes(req.handoffBlockReason) &&
+      !req.note?.trim()
+    ) {
+      throw Errors.validation('Add a short note explaining what happened');
+    }
+
     assertTaskTransition(current.status, req.status);
 
     const now = new Date().toISOString();
@@ -330,8 +354,11 @@ export class VolunteersTasksService {
       {
         timestamp: now,
         actorId: auth.userId,
-        note: req.note ?? `Status changed to ${req.status}`,
+        note: req.note ?? (req.handoffBlockReason ? 'Handoff blocked' : `Status changed to ${req.status}`),
         status: req.status,
+        ...(req.handoffBlockReason
+          ? { handoff: { outcome: 'BLOCKED' as const, reason: req.handoffBlockReason } }
+          : {}),
       },
     ];
 
@@ -353,7 +380,9 @@ export class VolunteersTasksService {
         ? 'ASSISTANCE_REQUIRED'
         : req.status === 'IN_PROGRESS'
           ? 'IN_PROGRESS'
-          : undefined,
+          : req.status === 'REASSIGNMENT_REQUESTED'
+            ? current.status === 'ACCEPTED' ? 'VOLUNTEER_ASSIGNED' : 'IN_PROGRESS'
+            : undefined,
     );
 
     await recordAuditEvent(this.store, {
@@ -390,6 +419,30 @@ export class VolunteersTasksService {
     }
 
     assertTaskTransition(current.status, 'EVIDENCE_SUBMITTED');
+    if (req.handoffDelivered) {
+      if (!isAssistanceHandoff(current)) {
+        throw Errors.validation('This handoff requires a linked assistance report');
+      }
+      if (req.evidenceObjectKey.startsWith('evidence/report/') ||
+          req.evidenceObjectKey.startsWith('evidence/donation/') ||
+          !(await this.evidenceStorage?.hasTaskPhoto(req.evidenceObjectKey))) {
+        throw Errors.validation('Upload a handoff photo before submitting for review');
+      }
+      if (current.needTypes.includes('BLANKET')) {
+        const quantities = req.resourceUsage?.filter(({ itemCategory }) => itemCategory === 'BLANKETS');
+        const quantity = quantities?.[0];
+        if (
+          quantities?.length !== 1 ||
+          !quantity ||
+          quantity.unit !== 'pieces' ||
+          !Number.isInteger(quantity.quantity) ||
+          quantity.quantity < 1 ||
+          quantity.quantity > 10000
+        ) {
+          throw Errors.validation('Record the number of blankets handed over');
+        }
+      }
+    }
 
     const now = new Date().toISOString();
     const nextNotes = [
@@ -397,8 +450,11 @@ export class VolunteersTasksService {
       {
         timestamp: now,
         actorId: auth.userId,
-        note: req.note ?? 'Completion evidence submitted; awaiting Admin/NGO verification',
+        note: req.note ?? (req.handoffDelivered
+          ? 'Handoff reported; awaiting coordinator review'
+          : 'Completion evidence submitted; awaiting Admin/NGO verification'),
         status: 'EVIDENCE_SUBMITTED' as const,
+        ...(req.handoffDelivered ? { handoff: { outcome: 'DELIVERED' as const } } : {}),
       },
     ];
 
@@ -453,8 +509,12 @@ export class VolunteersTasksService {
         sk: 'DETAILS',
         set: {
           status: incidentStatus,
+          coordinatorFollowUp: changes.status === 'REASSIGNMENT_REQUESTED',
           updatedAt: changes.updatedAt,
           ...(changes.status === 'CANCELLED' ? { assignedTaskId: '' } : {}),
+          ...(changes.status === 'CANCELLED' && task.status === 'REASSIGNMENT_REQUESTED'
+            ? { lastBlockedTaskId: task.taskId }
+            : {}),
         },
         conditions: [
           { type: 'EQUALS', attr: 'assignedTaskId', value: task.taskId },

@@ -11,7 +11,7 @@ npm ci
 npm run demo
 ```
 
-Open [the app](http://127.0.0.1:3000/) and select **Admin** in the demo role menu. Keep **North Delhi** selected to see seeded records. No AWS credentials or environment file are required. The local HTTP API runs at `http://127.0.0.1:4000`. It uses the same handlers as Lambda with an in-memory store. Restarting the backend resets all demo changes. Use synthetic data only.
+Open [the app](http://127.0.0.1:3000/) and select **Admin** in the demo role menu. Keep **North Delhi** selected to see the single labeled example blanket report and its linked handoff. New reports and donations arrive through the local API when submitted. No AWS credentials or environment file are required. The local HTTP API runs at `http://127.0.0.1:4000`. It uses the same handlers as Lambda with an in-memory store. The local backend streams queue changes to Dispatch and Volunteer on successful writes. Deployed API clients refresh visible queues by polling. Restarting the local backend resets all demo changes. Use synthetic data only.
 
 Weather comes from Open-Meteo when available. Leaflet loads OpenStreetMap tiles over the internet. The weather card labels its source and time. Stale or missing weather suppresses new threshold alerts. Demo records do not represent live assistance. The browser never caches private reports for offline use.
 

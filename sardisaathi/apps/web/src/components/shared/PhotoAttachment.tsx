@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera } from 'lucide-react';
 import { useSession } from '@/lib/auth/session';
 import { upload } from '@/lib/voice/speech';
+import { PhotoCamera } from './PhotoCamera';
 
-export function usePhotoAttachment(purpose: 'REPORT_PHOTO' | 'DONATION_PHOTO') {
+export function usePhotoAttachment(purpose: 'REPORT_PHOTO' | 'DONATION_PHOTO' | 'TASK_EVIDENCE') {
+  const handoff = purpose === 'TASK_EVIDENCE';
   const session = useSession();
   const [file, select] = useState<File>();
   const [preview, setPreview] = useState('');
@@ -19,13 +21,24 @@ export function usePhotoAttachment(purpose: 'REPORT_PHOTO' | 'DONATION_PHOTO') {
   }, [file]);
   return {
     picker: (
-      <div>
+      <div className={handoff ? 'stack' : undefined}>
+        {handoff && (
+          <PhotoCamera onCapture={(image) => {
+            if (inputRef.current) {
+              inputRef.current.value = '';
+              inputRef.current.setCustomValidity('');
+            }
+            select(image);
+          }} />
+        )}
         <label>
           <span className="line">
-            <Camera size={18} /> Add a photo (optional)
+            <Camera size={18} />
+            {handoff ? 'Choose an existing photo · up to 5 MB' : 'Add a photo (optional)'}
           </span>
           <input
             ref={inputRef}
+            name={handoff ? 'photo' : undefined}
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={(e) => {
@@ -57,7 +70,10 @@ export function usePhotoAttachment(purpose: 'REPORT_PHOTO' | 'DONATION_PHOTO') {
             type="button"
             className="link"
             onClick={() => {
-              if (inputRef.current) inputRef.current.value = '';
+              if (inputRef.current) {
+                inputRef.current.value = '';
+                inputRef.current.setCustomValidity('');
+              }
               select(undefined);
             }}
           >
@@ -68,9 +84,15 @@ export function usePhotoAttachment(purpose: 'REPORT_PHOTO' | 'DONATION_PHOTO') {
     ),
     preview: file && (
       <figure>
-        {/* The preview is a temporary local blob, not a remote image. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {preview && <img className="attachment" src={preview} alt="Selected attachment" />}
+        {preview && (
+          // Keep the temporary photo in the browser.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            className={handoff ? 'handoff-photo' : 'attachment'}
+            src={preview}
+            alt={handoff ? 'Handoff photo preview' : 'Selected attachment'}
+          />
+        )}
         <figcaption>{file.name}</figcaption>
       </figure>
     ),

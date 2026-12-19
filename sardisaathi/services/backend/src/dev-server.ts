@@ -1,4 +1,4 @@
-import {seedOperations} from './seeds/operations.js';
+import { seedDemoDirectory, seedExampleHandoff } from './seeds/operations.js';
 import http from 'node:http';
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { buildDonationsRewardsHandler } from './handlers/donations-rewards.js';
@@ -30,7 +30,8 @@ const runtime = createRuntime({
   useAwsTranscribe: false,
 });
 
-await seedOperations(runtime);
+await seedDemoDirectory(runtime);
+await seedExampleHandoff(runtime);
 const intelligenceHandler = buildIntelligenceHandler(runtime);
 const incidentsHandler = buildIncidentsHandler(runtime);
 const sheltersHandler = buildSheltersHandler(runtime);
@@ -114,9 +115,19 @@ function matchRoute(method: string, pathname: string): {
   return null;
 }
 
+const queueStreams = new Set<http.ServerResponse>();
+const queueRoutes = /^(?:\/incidents|\/tasks|\/volunteers|\/donations|\/shelters)(?:\/|$)/;
+
+function sendQueueUpdate() {
+  for (const stream of queueStreams) {
+    if (!stream.write('data: refresh\n\n')) stream.end();
+  }
+}
+
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin ?? 'http://localhost:3000';
-  if (/^http:\/\/(?:localhost|127\.0\.0\.1):300[01]$/.test(origin)) {
+  const localOrigin = /^http:\/\/(?:localhost|127\.0\.0\.1):300[01]$/.test(origin);
+  if (localOrigin) {
     res.setHeader('Access-Control-Allow-Origin', origin);
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,PUT,OPTIONS');
@@ -132,6 +143,37 @@ const server = http.createServer(async (req, res) => {
   }
 
   const url = new URL(req.url ?? '/', `http://localhost:${PORT}`);
+  if (req.method === 'GET' && url.pathname === '/local-queue-updates') {
+    const role = req.headers['x-dev-role'];
+    if (
+      !localOrigin ||
+      typeof role !== 'string' ||
+      !['ADMIN', 'NGO', 'VOLUNTEER'].includes(role) ||
+      typeof req.headers['x-dev-user-id'] !== 'string' ||
+      !req.headers['x-dev-user-id'].trim()
+    ) {
+      res.writeHead(403).end();
+      return;
+    }
+    if (queueStreams.size >= 64) {
+      res.writeHead(503).end();
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-store',
+    });
+    res.write('data: refresh\n\n');
+    queueStreams.add(res);
+    const heartbeat = setInterval(() => {
+      if (!res.write(': heartbeat\n\n')) res.end();
+    }, 20000);
+    res.on('close', () => {
+      clearInterval(heartbeat);
+      queueStreams.delete(res);
+    });
+    return;
+  }
   if (url.pathname.startsWith('/local-photo/')) {
     await photos.serve(url.pathname.slice('/local-photo/'.length), req, res);
     return;
@@ -196,6 +238,11 @@ const server = http.createServer(async (req, res) => {
     ...(result.headers as Record<string, string> | undefined),
   });
   res.end(result.body ?? '');
+  if (
+    ['POST', 'PATCH', 'PUT'].includes(event.requestContext.http.method) &&
+    queueRoutes.test(url.pathname) &&
+    (result.statusCode ?? 200) < 300
+  ) sendQueueUpdate();
 });
 
 server.listen(PORT, '127.0.0.1', () => {

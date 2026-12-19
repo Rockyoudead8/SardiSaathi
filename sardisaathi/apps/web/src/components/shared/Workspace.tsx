@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronRight, LoaderCircle } from 'lucide-react';
 import { useSession, type SessionState } from '@/lib/auth/session';
-import { apiClient as api } from '@/lib/api/client';
+import { apiClient as api, watchLocalQueue } from '@/lib/api/client';
 import type { OperationalIncidentView as Incident, UserRole } from '@sardisaathi/shared-contracts';
 
 export const human = (s: string) =>
@@ -35,12 +35,15 @@ export const donations = async (s: SessionState) =>
   (await api.listDonations(s, { areaId: s.areaId })).data;
 export const tasks = async (s: SessionState) => (await api.listNearbyTasks(s)).data;
 export type Run = (action: () => Promise<unknown>, message?: string) => Promise<boolean>;
-export function useData<T>(load: (s: SessionState) => Promise<T>, poll = false) {
+export const ACTIVE_QUEUE_REFRESH_MS = 2000;
+
+export function useData<T>(load: (s: SessionState) => Promise<T>, poll: boolean | number = false) {
   const s = useSession(),
     [data, set] = useState<T>(),
     [error, fail] = useState(''),
     [notice, notify] = useState(''),
-    [busy, toggle] = useState(false);
+    [busy, toggle] = useState(false),
+    [live, showLive] = useState(false);
   const generation = useRef(0),
     fn = useRef(load),
     pending = useRef(false);
@@ -61,17 +64,56 @@ export function useData<T>(load: (s: SessionState) => Promise<T>, poll = false) 
     }
   }, [s]);
   useEffect(() => {
-    void reload();
-    const t = poll
-      ? setInterval(() => {
-          if (!document.hidden && !pending.current) void reload();
-        }, 60000)
+    let stopped = false;
+    let refreshing = false;
+    let queued = false;
+    let connected = false;
+    let lastRefresh = Date.now();
+    const refresh = async (initial = false) => {
+      if (stopped || (!initial && document.hidden)) return;
+      if (pending.current || refreshing) {
+        queued = true;
+        return;
+      }
+      queued = false;
+      refreshing = true;
+      try {
+        await reload();
+        lastRefresh = Date.now();
+      } finally {
+        refreshing = false;
+        if (queued) {
+          queued = false;
+          void refresh();
+        }
+      }
+    };
+    const onReturn = () => void refresh();
+    void refresh(true);
+    showLive(false);
+    const stopStream = typeof poll === 'number'
+      ? watchLocalQueue(s, onReturn, (open) => {
+          if (stopped) return;
+          connected = open;
+          showLive(open);
+        })
       : undefined;
+    const t = poll ? setInterval(() => {
+      if (queued || !connected || Date.now() - lastRefresh >= 10000) void refresh();
+    }, typeof poll === 'number' ? poll : 60000) : undefined;
+    if (typeof poll === 'number') {
+      document.addEventListener('visibilitychange', onReturn);
+      window.addEventListener('focus', onReturn);
+    }
     return () => {
+      stopped = true;
       clearInterval(t);
+      stopStream?.();
+      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('focus', onReturn);
       invalidate();
     };
-  }, [reload, poll, invalidate]);
+  }, [reload, poll, invalidate, s]);
   const run: Run = async (action, msg = 'Saved') => {
     if (pending.current) return false;
     pending.current = true;
@@ -107,7 +149,7 @@ export function useData<T>(load: (s: SessionState) => Promise<T>, poll = false) 
       {notice}
     </div>
   ) : null;
-  return { s, data, run, busy, feedback, reload };
+  return { s, data, run, busy, feedback, reload, live };
 }
 export function Panel({
   title,

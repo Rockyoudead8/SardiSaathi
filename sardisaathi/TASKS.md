@@ -5,7 +5,7 @@
 - Shelter management lives in Admin; there is no separate operator role. Volunteer home and workspace pages show Seva before the shift board.
 
 - Citizen and guest share home actions above the weather; NGO coordinators use Admin. Donations have a focused page with illustrative reward offers.
-- Volunteer shift board combines duty controls, available work, active assignments and report entry. Local fixtures include active assignments, shelters across four zones and a verified donation with ledger credit.
+- Volunteer shift board combines duty controls, available work, active assignments and report entry. The local demo starts with one labeled blanket report and its linked assignment. The shelter and volunteer directories support testing across areas.
 - Reports and donations accept optional private photos; task completion accepts evidence photos. Use `npm run demo` for prebuilt local navigation.
 
 ## Verified locally on 17 December 2026
@@ -18,6 +18,16 @@
 - [x] Donation receipt, partial verification, matching, ledger deduplication and donor balance.
 - [x] Admin analytics, labelled browser mocks, local seeded operations, desktop and mobile Chrome checks.
 - [x] AWS CLI identity check, SAM template lint and local Lambda packaging.
+
+## Assistance handoffs
+
+- [x] Volunteers can capture or attach a private handoff photo, record delivered quantities, or report a blocked handoff with a reason and note.
+- [x] Delivery stays pending until an Admin/NGO coordinator checks the submitted photo. The review screen shows the photo inline and the backend checks that it is available.
+- [x] Local operations queues receive updates as soon as writes complete. The API remains the source of truth. Visible queues use polling when the update stream is unavailable.
+- [x] Dispatch shows duty status and active task counts. Volunteers retain access to active assignments when viewing a different area.
+- [x] Dispatch separates blocked handoffs from submissions awaiting review. Coordinators can release a blocked assignment for redispatch and verify an exact evidence submission.
+- [x] Citizen tracking reports progress and coordinator follow-up without exposing private operational notes or evidence.
+- [ ] Verify the flow on the existing staging backend and frontend.
 
 ## Before a cloud demo
 

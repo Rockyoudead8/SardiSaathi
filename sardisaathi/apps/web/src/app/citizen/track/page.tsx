@@ -6,6 +6,20 @@ import { useSubmission } from '@/components/shared/Submission';
 import { useSession } from '@/lib/auth/session';
 import { relief } from '@/lib/api/relief';
 
+const incidentUpdates: Record<PublicIncidentView['status'], string> = {
+  REPORTED: 'Report received',
+  TRIAGE: 'Coordinator reviewing your report',
+  NEEDS_VERIFICATION: 'Report awaiting verification',
+  ASSISTANCE_REQUIRED: 'Report verified · awaiting a volunteer',
+  VOLUNTEER_ASSIGNED: 'Volunteer assigned',
+  IN_PROGRESS: 'Volunteer working on the request',
+  RESOLUTION_PENDING_VERIFICATION: 'Volunteer submitted evidence · coordinator reviewing',
+  RESOLVED: 'Coordinator verified the assistance',
+  DUPLICATE: 'Closed as a duplicate report',
+  CANCELLED: 'Report closed',
+  UNABLE_TO_RESOLVE: 'Coordinator could not complete this request',
+};
+
 export default function Track() {
   const s = useSession(),
     { busy, feedback, run } = useSubmission();
@@ -59,13 +73,19 @@ export default function Track() {
           {feedback}
         </form>
       </Panel>
-      <Panel title="Latest update" aside={data && <Tag value={data.status} />}>
+      <Panel title="Latest update" aside={data && 'donationId' in data ? <Tag value={data.status} /> : undefined}>
         {!data ? (
           <p>Enter both values from your receipt. Keep your tracking token private.</p>
         ) : (
           <div className="stack" role="status">
             {'incidentId' in data ? (
               <>
+                <div className="notice">
+                  <strong>
+                    {data.coordinatorFollowUp ? 'Coordinator following up' : incidentUpdates[data.status]}
+                  </strong>
+                  {data.coordinatorFollowUp && <p>A volunteer reported an issue with this assignment.</p>}
+                </div>
                 <b>{data.approximateLocation}</b>
                 <p>
                   {data.needTypes.map(human).join(' · ')} · {data.affectedCount} affected

@@ -36,6 +36,7 @@ Table: `SardiSaathi-${Stage}` (`PAY_PER_REQUEST`, PITR enabled, TTL attribute `t
 
 - Dispatch sets assignedTaskId on a verified incident in the same transaction as the task and its link. The incident stays ASSISTANCE_REQUIRED until a volunteer accepts. A cancelled task releases the link for a new dispatch. Read status from TASK details.
 - Linked task updates transact against the current task status and incident link. Human approval updates task, incident and the existing volunteer profile together.
+- Assistance handoff outcomes and blocker reasons are recorded on task progress entries. The linked incident's optional `coordinatorFollowUp` flag is updated in the same transaction and cleared when work resumes or is released for dispatch. Releasing a blocked task preserves its ID as `lastBlockedTaskId` on the operational incident so coordinators can reference the prior attempt. No key or index changes are required.
 - A reservation creates a conditional guard at INCIDENT#id / RESERVATION with ttlEpoch. DynamoDB TTL cleanup is asynchronous. The guard does not decrement occupancy on expiry. Reconcile actual occupancy in Shelters.
 - Shelter edits accept expectedUpdatedAt to avoid overwriting changes after a form was loaded.
 - Verification stores verifiedItems, updates the donor index and increments matched demand for received units transactionally. The donor balance and reward ledger change only for account-linked donations.

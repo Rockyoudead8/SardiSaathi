@@ -51,6 +51,7 @@ const updateStatusSchema = z.object({
   ]),
   note: z.string().max(500).optional(),
   evidenceObjectKey: z.string().max(256).optional(),
+  reviewedHandoffAt: z.string().datetime().optional(),
 });
 
 const verifyIncidentSchema = z.object({

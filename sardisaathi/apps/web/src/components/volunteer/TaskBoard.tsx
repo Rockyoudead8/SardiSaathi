@@ -2,7 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bike, House, PackageOpen, HandHeart } from 'lucide-react';
-import type { TaskRecord } from '@sardisaathi/shared-contracts';
+import {
+  HANDOFF_BLOCK_REASONS,
+  isAssistanceHandoff,
+  type HandoffBlockReason,
+  type TaskRecord,
+} from '@sardisaathi/shared-contracts';
 import {
   Panel,
   Tag,
@@ -10,10 +15,12 @@ import {
   time,
   Empty,
   useData,
+  ACTIVE_QUEUE_REFRESH_MS,
   field,
   Input,
 } from '@/components/shared/Workspace';
 import { useSubmission } from '@/components/shared/Submission';
+import { usePhotoAttachment } from '@/components/shared/PhotoAttachment';
 import { AREA_OPTIONS, useSession } from '@/lib/auth/session';
 import { apiClient } from '@/lib/api/client';
 import { relief } from '@/lib/api/relief';
@@ -28,7 +35,7 @@ const taskIcons = {
 };
 const area = (id: string) => AREA_OPTIONS.find((a) => a.areaId === id)?.label.split(' (')[0] ?? id;
 export function TaskBoard({ view }: { view: View }) {
-  const { s, data: board, feedback, reload } = useData(apiClient.listNearbyTasks, true);
+  const { s, data: board, feedback, reload, live } = useData(apiClient.listNearbyTasks, ACTIVE_QUEUE_REFRESH_MS);
   const data = board?.data;
   const [tab, setTab] = useState(view);
   const mine = tab === 'mine';
@@ -60,6 +67,7 @@ export function TaskBoard({ view }: { view: View }) {
   return (
     <div className="stack">
       <DutyControls available={board?.onDuty} dutyArea={board?.dutyArea} reload={reload} />
+      <small role="status">{live ? 'Live updates connected' : 'Automatic refresh'}</small>
       <div className="line" aria-label="Work queue">
         <button
           className={mine ? 'primary' : 'quiet'}
@@ -147,6 +155,7 @@ export function TaskBoard({ view }: { view: View }) {
             <TaskDetails
               key={current.taskId + current.status}
               task={current}
+              canClaim={board?.onDuty === true && board.dutyArea === current.areaId}
               refresh={reload}
               openAssignment={async () => {
                 await reload();
@@ -213,10 +222,12 @@ function DutyControls({
 
 function TaskDetails({
   task: t,
+  canClaim,
   refresh,
   openAssignment,
 }: {
   task: TaskRecord;
+  canClaim: boolean;
   refresh: () => Promise<void>;
   openAssignment: () => Promise<void>;
 }) {
@@ -233,7 +244,8 @@ function TaskDetails({
             {human(t.taskType)} · {t.taskId} · {time(t.updatedAt)}
           </small>
           {t.status === 'AVAILABLE' ? (
-            <Claim t={t} refresh={refresh} openAssignment={openAssignment} />
+            canClaim ? <Claim t={t} refresh={refresh} openAssignment={openAssignment} />
+              : <p className="notice">Go on duty in this task’s area to accept it.</p>
           ) : (
             <Assignment
               key={t.status}
@@ -245,6 +257,9 @@ function TaskDetails({
             <summary>Progress history</summary>
             {t.progressNotes.map((n, i) => (
               <p className="task" key={i}>
+                {n.handoff?.outcome === 'BLOCKED' && (
+                  <strong>{HANDOFF_BLOCK_REASONS[n.handoff.reason]} · </strong>
+                )}
                 {n.note}
                 <small>
                   {time(n.timestamp)} · {human(n.status)}
@@ -314,19 +329,45 @@ function Assignment({ t, reload }: { t: TaskRecord; reload: () => Promise<void> 
   const s = useSession(),
     { run, busy, feedback } = useSubmission();
   const [note, write] = useState(''),
-    [unsafe, flag] = useState(false);
+    [unsafe, flag] = useState(false),
+    [reason, setReason] = useState<HandoffBlockReason | ''>('');
+  const hasHandoff = isAssistanceHandoff(t);
+  const photo = usePhotoAttachment('TASK_EVIDENCE');
+  const lastUpdate = t.progressNotes.at(-1);
   if (t.assignedVolunteerId !== s.userId) return <Empty>Not your assignment.</Empty>;
   if (t.status === 'EVIDENCE_SUBMITTED')
-    return <p className="notice">Evidence submitted · awaiting human verification.</p>;
+    return (
+      <p className="notice">
+        {lastUpdate?.handoff?.outcome === 'DELIVERED' ? 'Handoff submitted' : 'Evidence submitted'}
+        {' · awaiting coordinator review.'}
+      </p>
+    );
   if (t.status === 'REASSIGNMENT_REQUESTED')
     return (
-      <p className="notice">Reassignment requested. Stay safe and contact your coordinator.</p>
+      <div className="notice stack">
+        <strong>{lastUpdate?.handoff?.outcome === 'BLOCKED' ? 'Blocked handoff reported' : 'Reassignment requested'}</strong>
+        {lastUpdate?.handoff?.outcome === 'BLOCKED' && (
+          <p>{HANDOFF_BLOCK_REASONS[lastUpdate.handoff.reason]}</p>
+        )}
+        <p>
+          {hasHandoff
+            ? 'Your coordinator can review this task and arrange the next attempt.'
+            : 'Stay safe and contact your coordinator.'}
+        </p>
+      </div>
     );
   if (!['IN_PROGRESS', 'ACCEPTED'].includes(t.status)) return <Tag value={t.status} />;
   const active = t.status === 'IN_PROGRESS';
+  const requiresBlanketCount = hasHandoff && t.needTypes.includes('BLANKET');
+  const needsBlockNote = !hasHandoff || reason === 'OTHER' || reason === 'PARTIAL_DELIVERY';
   const progress = (status: 'REASSIGNMENT_REQUESTED' | 'IN_PROGRESS') =>
     run(async () => {
-      await relief(s).progress(t.taskId, status, note.trim() || undefined);
+      await relief(s).progress(
+        t.taskId,
+        status,
+        note.trim() || undefined,
+        status === 'REASSIGNMENT_REQUESTED' && hasHandoff && reason ? reason : undefined,
+      );
       await reload();
     });
   return (
@@ -334,8 +375,29 @@ function Assignment({ t, reload }: { t: TaskRecord; reload: () => Promise<void> 
       {t.incidentId && <Directions id={t.incidentId} />}
       {t.donationId && <Handover id={t.donationId} active={active} />}
       <fieldset disabled={busy} className="stack">
+        {lastUpdate && t.progressNotes.at(-2)?.status === 'EVIDENCE_SUBMITTED' && (
+          <div className="notice stack">
+            <strong>Coordinator requested follow-up</strong>
+            <p>{lastUpdate.note}</p>
+          </div>
+        )}
+        {unsafe && hasHandoff && (
+          <label>
+            What blocked the handoff?
+            <select value={reason} onChange={(e) => setReason(e.target.value as HandoffBlockReason | '')}>
+              <option value="">Choose a reason</option>
+              {Object.entries(HANDOFF_BLOCK_REASONS).map(([code, label]) => (
+                <option value={code} key={code}>{label}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <label>
-          {unsafe ? 'Reason for reassignment' : 'Progress note (optional)'}
+          {unsafe
+            ? needsBlockNote
+              ? reason === 'PARTIAL_DELIVERY' ? 'Items and quantities delivered, and what is outstanding' : 'Explain what happened'
+              : 'Note for your coordinator (optional)'
+            : hasHandoff && active ? 'Handoff note (optional)' : 'Progress note (optional)'}
           <textarea value={note} maxLength={500} onChange={(e) => write(e.target.value)} />
         </label>
         {feedback}
@@ -344,19 +406,18 @@ function Assignment({ t, reload }: { t: TaskRecord; reload: () => Promise<void> 
         </button>
         {unsafe ? (
           <>
-            <div className="notice danger">
-              Move to safety. Call{' '}
-              <a href="tel:112" className="underline">
-                112
-              </a>{' '}
-              for immediate danger and contact your coordinator.
-            </div>
+            {(!hasHandoff || reason === 'UNSAFE') && (
+              <div className="notice danger">
+                Move to safety. Call <a href="tel:112" className="underline">112</a> for
+                immediate danger and contact your coordinator.
+              </div>
+            )}
             <button
               className="primary"
-              disabled={!note.trim()}
+              disabled={(hasHandoff && !reason) || (needsBlockNote && !note.trim())}
               onClick={() => progress('REASSIGNMENT_REQUESTED')}
             >
-              Request reassignment
+              {hasHandoff ? 'Report blocked handoff' : 'Request reassignment'}
             </button>
           </>
         ) : !active ? (
@@ -370,8 +431,6 @@ function Assignment({ t, reload }: { t: TaskRecord; reload: () => Promise<void> 
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               void run(async () => {
-                const file = f.get('photo');
-                if (!(file instanceof File)) throw Error('Select an evidence photo.');
                 const resourceUsage = resources.flatMap((itemCategory) => {
                   const quantity = Number(field(f, itemCategory));
                   return quantity
@@ -384,9 +443,18 @@ function Assignment({ t, reload }: { t: TaskRecord; reload: () => Promise<void> 
                       ]
                     : [];
                 });
-                const evidenceObjectKey = await upload(s, file, 'TASK_EVIDENCE');
+                let evidenceObjectKey: string | undefined;
+                if (hasHandoff) {
+                  evidenceObjectKey = await photo.objectKey();
+                  if (!evidenceObjectKey) throw Error('Take or choose a handoff photo first.');
+                } else {
+                  const file = f.get('photo');
+                  if (!(file instanceof File)) throw Error('Select an evidence photo.');
+                  evidenceObjectKey = await upload(s, file, 'TASK_EVIDENCE');
+                }
                 await relief(s).complete(t.taskId, {
                   note: note.trim() || undefined,
+                  ...(hasHandoff ? { handoffDelivered: true } : {}),
                   evidenceObjectKey,
                   resourceUsage,
                 });
@@ -394,10 +462,14 @@ function Assignment({ t, reload }: { t: TaskRecord; reload: () => Promise<void> 
               });
             }}
           >
+            {hasHandoff && <h3>Record completed handoff</h3>}
+            {requiresBlanketCount && (
+              <Input name="BLANKETS" type="number" label="Blankets handed over" min={1} max={10000} />
+            )}
             <details>
-              <summary>Record supplies used</summary>
+              <summary>{hasHandoff ? 'Record other supplies handed over' : 'Record supplies used'}</summary>
               <div className="fields">
-                {resources.map((k) => (
+                {resources.filter((k) => !requiresBlanketCount || k !== 'BLANKETS').map((k) => (
                   <Input
                     key={k}
                     name={k}
@@ -411,19 +483,36 @@ function Assignment({ t, reload }: { t: TaskRecord; reload: () => Promise<void> 
                 ))}
               </div>
             </details>
-            <Input
-              label="Evidence photo · up to 5 MB"
-              name="photo"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-            />
-            <small>
-              Avoid faces and identifying details.{' '}
-              {s.apiMode === 'mock'
-                ? 'Simulated upload · only a demo reference is submitted.'
-                : 'The image is stored privately for verification.'}
-            </small>
-            <button className="primary">Submit evidence for review</button>
+            {hasHandoff ? (
+              <>
+                {photo.picker}
+                {photo.preview}
+              </>
+            ) : (
+              <>
+                <Input
+                  label="Evidence photo · up to 5 MB"
+                  name="photo"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                />
+                <small>
+                  Avoid faces and identifying details.{' '}
+                  {s.apiMode === 'mock'
+                    ? 'Simulated upload · only a demo reference is submitted.'
+                    : 'The image is stored privately for verification.'}
+                </small>
+              </>
+            )}
+            {hasHandoff && (
+              <label className="handoff-confirmation">
+                <input type="checkbox" required />
+                I completed the assigned handoff and recorded what was delivered.
+              </label>
+            )}
+            <button className="primary">
+              {hasHandoff ? 'Submit handoff for review' : 'Submit evidence for review'}
+            </button>
           </form>
         )}
       </fieldset>

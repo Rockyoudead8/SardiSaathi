@@ -38,6 +38,8 @@ export interface StoredIncident extends StoreItem {
   verifiedBy?: string;
   verifiedAt?: string;
   assignedTaskId?: string;
+  lastBlockedTaskId?: string;
+  coordinatorFollowUp?: boolean;
   createdAt: string;
   updatedAt: string;
   isSyntheticDemo?: boolean;
@@ -54,6 +56,7 @@ export function toPublicIncidentView(item: StoredIncident): PublicIncidentView {
     priorityLevel: item.priorityLevel,
     medicalEscalationRequired: item.medicalEscalationRequired,
     sourceType: item.sourceType,
+    ...(item.coordinatorFollowUp ? { coordinatorFollowUp: true } : {}),
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
   };

@@ -265,7 +265,31 @@ small {
 }
 .split,
 .weathergrid {
-  grid-template-columns: 1.55fr 1fr;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+}
+.handoff-queues {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.handoff-queues .task,
+.notice {
+  overflow-wrap: anywhere;
+}
+.handoff-photo {
+  display: block;
+  width: 100%;
+  max-width: 540px;
+  max-height: 320px;
+  border-radius: 12px;
+  object-fit: contain;
+  background: #eef2f4;
+}
+.handoff-confirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.handoff-confirmation input {
+  flex: none;
 }
 .metrics {
   grid-template-columns: repeat(4, 1fr);
@@ -715,8 +739,9 @@ footer.wrap {
     grid-template-columns: 1fr 1fr;
   }
   .split,
-  .weathergrid {
-    grid-template-columns: 1fr;
+  .weathergrid,
+  .handoff-queues {
+    grid-template-columns: minmax(0, 1fr);
   }
   .weather {
     min-height: 200px;

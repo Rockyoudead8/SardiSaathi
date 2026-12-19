@@ -1,5 +1,7 @@
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
+const webUrl = process.env.TEST_WEB_URL || 'http://127.0.0.1:3000';
+const apiUrl = process.env.TEST_API_URL || 'http://127.0.0.1:4000';
 const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || 'chrome',
   headless: true,
@@ -35,7 +37,7 @@ try {
       await page.screenshot({ path: process.env.CAPTURE + '/' + file + '.png', fullPage: true });
   };
   try {
-    await page.goto('http://127.0.0.1:3000/');
+    await page.goto(webUrl + '/');
     await see('Local shelters');
     await shot('public');
     await role('ADMIN');
@@ -47,18 +49,32 @@ try {
     await page.setViewportSize({ width: 1360, height: 900 });
     await nav('Incidents');
     await see('Incident queue');
-    await see('Kashmere Gate');
-    await page.locator('.incident').filter({ hasText: 'Kashmere Gate' }).first().click();
+    const api = await page.context().request;
+    const citizen = { 'x-dev-role': 'CITIZEN', 'x-dev-user-id': 'citizen-demo-1' };
+    const coordinator = { 'x-dev-role': 'ADMIN', 'x-dev-user-id': 'admin-demo-1' };
+    const areaId = 'delhi-north-demo';
+    const location = 'Browser test report ' + Date.now();
+    const report = await api.post(apiUrl + '/incidents', {
+      headers: citizen,
+      data: {
+        areaId,
+        approximateLocation: location,
+        description: 'Browser test request for a blanket',
+        sourceChannel: 'WEB_FORM',
+        needTypes: ['BLANKET'],
+      },
+    });
+    assert(report.ok());
+    const { incidentId } = await report.json();
+    await page.locator('.incident').filter({ hasText: location }).click({ timeout: 10000 });
     await see('Review & dispatch');
     await click('Verify report');
     await see('Task title');
     await page.getByLabel('Instructions').fill('Coordinate with the local relief team.');
     await click('Publish task');
     await see('Track dispatch');
-    const api = await page.context().request;
     const headers = { 'x-dev-role': 'VOLUNTEER', 'x-dev-user-id': 'vol-demo-1' };
-    const url = 'http://127.0.0.1:4000/tasks/';
-    const incidentId = page.url().split('/').pop();
+    const url = apiUrl + '/tasks/';
     const response = await api.get(url + 'nearby?areaId=delhi-north-demo', { headers });
     const task = (await response.json()).items.find((t) => t.incidentId === incidentId);
     assert(task);
@@ -88,10 +104,29 @@ try {
     await see('Coordinate with the local relief team.');
     await nav('Donations');
     await page.waitForURL('**/admin/donations');
-    await see('Verification note');
-    await page.locator('[name=quantity0]').first().fill('2');
-    await page.locator('input[type=checkbox]').first().check();
-    await click('Submit verification');
+    const collectionZone = 'Browser test collection ' + Date.now();
+    const gift = await api.post(apiUrl + '/donations', {
+      headers: citizen,
+      data: {
+        areaId,
+        collectionZone,
+        handoverMethod: 'DROP_OFF',
+        items: [{ category: 'BLANKETS', quantity: 4, condition: 'NEW', unit: 'pieces' }],
+      },
+    });
+    assert(gift.ok());
+    const { donationId } = await gift.json();
+    const donation = page.locator('section').filter({
+      has: page.getByRole('heading', { name: collectionZone, exact: true }),
+    });
+    await donation.getByRole('button', { name: 'Confirm physical receipt' }).waitFor({ timeout: 10000 });
+    assert((await api.post(apiUrl + '/donations/' + donationId + '/handover', {
+      headers: coordinator,
+      data: { receivedAtCollectionPoint: true },
+    })).ok());
+    await donation.locator('[name=quantity0]').fill('2', { timeout: 10000 });
+    await donation.locator('input[type=checkbox]').check();
+    await donation.getByRole('button', { name: 'Submit verification' }).click();
     await see('120 prototype SardiPoints');
     await nav('Shelters');
     await see('Inventory');

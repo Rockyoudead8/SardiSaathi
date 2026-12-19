@@ -2,6 +2,7 @@
 import { PrivatePhoto } from '@/components/shared/PhotoAttachment';
 import {
   useData,
+  ACTIVE_QUEUE_REFRESH_MS,
   donations,
   tasks,
   canDispatch,
@@ -20,7 +21,7 @@ export default function Donations() {
   const { s, data, run, busy, feedback } = useData(async (s) => {
     const [items, jobs] = await Promise.all([donations(s), canDispatch(s.role) ? tasks(s) : []]);
     return { items, jobs };
-  });
+  }, ACTIVE_QUEUE_REFRESH_MS);
   return (
     <fieldset disabled={busy} className="stack">
       {feedback}
