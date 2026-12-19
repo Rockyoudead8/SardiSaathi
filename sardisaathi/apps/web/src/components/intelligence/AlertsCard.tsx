@@ -16,20 +16,20 @@ export function AlertsCard({
     <Card
       title="Cold Wave Alerts"
       subtitle="Deterministic threshold rules (never LLM-invented)"
-      action={<ShieldAlert className="h-5 w-5 text-amber-600" />}
+      action={<ShieldAlert className="h-5 w-5 text-black" />}
     >
       <div className="space-y-3">
         {alerts.map((alert) => (
           <div
             key={alert.alertId}
-            className="rounded-xl border border-slate-200 bg-slate-50/80 p-3"
+            className="border border-neutral-200 bg-neutral-100/80 p-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-slate-900">{alert.title}</span>
+              <span className="text-sm font-semibold text-black">{alert.title}</span>
               <StatusBadge value={alert.level} />
             </div>
-            <p className="mt-1 text-xs text-slate-700">{alert.summary}</p>
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-xs text-black">{alert.summary}</p>
+            <p className="mt-1 text-[11px] text-neutral-600">
               Rule: <code>{alert.ruleId}</code> · Threshold {alert.thresholdCelsius}°C vs observed{' '}
               {alert.observedValueCelsius.toFixed(1)}°C
             </p>
@@ -40,7 +40,7 @@ export function AlertsCard({
         ))}
       </div>
 
-      <p className="mt-3 rounded-lg border border-sky-100 bg-sky-50 px-3 py-2 text-[11px] text-sky-900">
+      <p className="mt-3 border border-neutral-100 bg-neutral-100 px-3 py-2 text-[11px] text-black">
         {advisoryNotice}
       </p>
     </Card>

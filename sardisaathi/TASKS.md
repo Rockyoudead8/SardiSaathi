@@ -1,10 +1,12 @@
 # SardiSaathi implementation status
 
+- The web app uses an editorial theme with colored action cards, panel headings, and status labels across citizen, volunteer, and admin screens.
+
 - Area overview reuses incident, shelter and inventory reads across capacity and shortage calculations. Operational inventory reads run in bounded batches; public shelter discovery does not read private inventories.
 
 - Shelter management lives in Admin; there is no separate operator role. Volunteer home and workspace pages show Seva before the shift board.
 
-- Citizen and guest share home actions above the weather; NGO coordinators use Admin. Donations have a focused page with illustrative reward offers.
+- Citizen and guest home puts Saathi first. The menu beside the logo opens a left-hand drawer with the five citizen services or the six Admin sections, according to the active role. NGO coordinators use Admin. Donations have a focused page with illustrative reward offers.
 - Volunteer shift board combines duty controls, available work, active assignments and report entry. The local demo starts with one labeled blanket report and its linked assignment. The shelter and volunteer directories support testing across areas.
 - Reports and donations accept optional private photos; task completion accepts evidence photos. Use `npm run demo` for prebuilt local navigation.
 

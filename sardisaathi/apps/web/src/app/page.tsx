@@ -29,9 +29,7 @@ import {
   human,
 } from '@/components/shared/Workspace';
 import { AreaMap } from '@/components/shared/AreaMap';
-import { Skyline } from '@/components/shared/Skyline';
 import { ReliefCall } from '@/components/shared/ReliefCall';
-import { CitizenActions } from '@/components/shared/ReliefNav';
 import { useSession } from '@/lib/auth/session';
 import dynamic from 'next/dynamic';
 import type { IntelligenceOverviewResponse as Overview } from '@sardisaathi/shared-contracts';
@@ -46,9 +44,8 @@ function Weather({ info }: { info: Overview }) {
   return (
     <div className="weathergrid">
       <section className="weather">
-        <Skyline />
         <div className="weatherbody">
-          <div className="line">
+          <div className="line weather-label">
             <CloudMoon size={18} /> {p.areaLabel.split(' (')[0]} ·{' '}
             {p.granularity === 'REGIONAL_FALLBACK' ? 'Regional' : 'Area weather'}
           </div>
@@ -117,12 +114,22 @@ export default function Home() {
   const s = useSession();
   const volunteer = s.role === 'VOLUNTEER';
   const citizen = s.role === 'CITIZEN' || s.role === 'PUBLIC';
-  return <div className="stack">
-    {citizen && <CitizenActions />}
-    {(volunteer || citizen) && <div className="relief"><ReliefCall volunteer={volunteer} /></div>}
-    {volunteer && <TaskBoard view="mine" />}
-    <AreaOverview />
-  </div>;
+  return (
+    <div className="stack">
+      {citizen && (
+        <div className="relief">
+          <ReliefCall volunteer={false} />
+        </div>
+      )}
+      {volunteer && (
+        <>
+          <div className="relief"><ReliefCall volunteer /></div>
+          <TaskBoard view="mine" />
+        </>
+      )}
+      <AreaOverview />
+    </div>
+  );
 }
 function AreaOverview() {
   const intelligence = useData(async (s) => (await api.getIntelligenceOverview(s, !canDispatch(s.role))).data, true);

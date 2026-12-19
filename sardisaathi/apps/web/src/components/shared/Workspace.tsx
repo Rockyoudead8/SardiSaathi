@@ -179,7 +179,10 @@ export function Panel({
   );
 }
 export function Tag({ value }: { value: string }) {
-  return <span className={'tag ' + value}>{human(value)}</span>;
+  const label = value === 'CRITICAL' ? 'Critical priority'
+    : value === 'SEVERE' ? 'Severe alert'
+    : human(value);
+  return <span className={'tag ' + value}>{label}</span>;
 }
 export function Empty({ children }: { children: React.ReactNode }) {
   return <p className="empty">{children}</p>;

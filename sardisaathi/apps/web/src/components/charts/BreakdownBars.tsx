@@ -26,12 +26,12 @@ export function BreakdownBars({
           return (
             <div key={item.label}>
               <div className="mb-1 flex justify-between text-xs">
-                <span className="font-medium text-slate-700">{item.label}</span>
-                <span className="font-semibold text-slate-900">{item.value}</span>
+                <span className="font-medium text-black">{item.label}</span>
+                <span className="font-semibold text-black">{item.value}</span>
               </div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="h-2.5 w-full overflow-hidden bg-neutral-100">
                 <div
-                  className={`h-full rounded-full ${item.toneClass ?? 'bg-sky-600'}`}
+                  className={`h-full  ${item.toneClass ?? 'bg-black'}`}
                   style={{ width: `${widthPct}%` }}
                 />
               </div>
