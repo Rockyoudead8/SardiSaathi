@@ -14,6 +14,7 @@ import { AREA_OPTIONS, useSession } from '@/lib/auth/session';
 import { NavigationDrawer } from './NavigationDrawer';
 import { Snowfall } from './Snowfall';
 import { HeroFrost } from './HeroFrost';
+import { SnowflakeCursor } from './SnowflakeCursor';
 import type { UserRole } from '@sardisaathi/shared-contracts';
 
 const adminLinks = [
@@ -75,6 +76,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     path.startsWith('/admin') && (!ops || !adminSection);
   return (
     <>
+      <SnowflakeCursor />
       <a href="#main-content" className="primary skip-link">Skip to content</a>
       <header className="top">
         <div className="wrap bar">
