@@ -1,5 +1,6 @@
 import type { AreaDefinition, BackendConfig } from '../lib/config.js';
 import { resolveArea } from '../lib/config.js';
+import { groupMapActivity, type VolunteerProfile } from '@sardisaathi/shared-contracts';
 import type {
   ColdWaveAlert,
   IncidentSummaryCounts,
@@ -310,13 +311,16 @@ export class IntelligenceService {
     };
   }
 
-  async getRiskMap(areaId: string): Promise<IntelligenceRiskMapResponse> {
+  async getRiskMap(areaId: string, auth?: AuthContext): Promise<IntelligenceRiskMapResponse> {
     const area = resolveArea(areaId);
     const nowIso = new Date().toISOString();
-    const [{ weather }, incidents, shelters] = await Promise.all([
+    const volunteerView = auth?.isAuthenticated && auth.role === 'VOLUNTEER';
+    const citizenView = !auth || auth.role === 'PUBLIC' || auth.role === 'CITIZEN';
+    const [{ weather }, incidents, shelters, volunteers] = await Promise.all([
       this.getWeather(area.areaId),
       this.store.queryGsi<StoredIncident>('GSI1', `AREA#${area.areaId}#INCIDENTS`),
       this.store.queryGsi<StoredShelter>('GSI3', `AREA#${area.areaId}#SHELTER`),
+      citizenView ? this.store.queryGsi<StoreItem & VolunteerProfile>('GSI3', `AREA#${area.areaId}#VOLUNTEER`) : undefined,
     ]);
 
     const { highestLevel } = evaluateColdWaveAlerts(weather, this.config.coldWaveThresholds);
@@ -335,7 +339,11 @@ export class IntelligenceService {
       areaId: area.areaId,
       updatedAt: nowIso,
       privacyNote:
-        'Public map shows area-level zone aggregates and verified shelters only. Exact locations of vulnerable individuals are restricted to authorised responders.',
+        'Activity markers show approximate neighbourhoods, not individual locations.',
+      activeVolunteers: volunteers && groupMapActivity(volunteers.filter(v => v.available || v.activeTaskCount > 0)),
+      helpNeeded: volunteerView ? groupMapActivity(activeIncidents
+        .filter(i => i.sourceType === 'VERIFIED_REPORT' && i.status === 'ASSISTANCE_REQUIRED')
+        .map(i => ({ lat: i.approximateLat, lng: i.approximateLng }))) : undefined,
       zones: [
         {
           areaId: area.areaId,

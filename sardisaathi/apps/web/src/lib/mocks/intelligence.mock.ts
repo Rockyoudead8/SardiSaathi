@@ -1,5 +1,6 @@
 import {
   DEMO_AREA_ID,
+  groupMapActivity,
   DEMO_AREA_LABEL,
   DEMO_INTELLIGENCE_OVERVIEW_FIXTURE,
   type IntelligenceAlertsResponse,
@@ -101,7 +102,7 @@ export function getMockAlerts(areaId: string): IntelligenceAlertsResponse {
   };
 }
 
-export function getMockRiskMap(areaId: string): IntelligenceRiskMapResponse {
+export function getMockRiskMap(areaId: string, role: UserRole = 'PUBLIC'): IntelligenceRiskMapResponse {
   const info = getMockIntelligenceOverview(areaId, 'PUBLIC');
   const now = info.updatedAt;
   const centers: Record<string, number[]> = {
@@ -114,7 +115,12 @@ export function getMockRiskMap(areaId: string): IntelligenceRiskMapResponse {
     areaId,
     updatedAt: now,
     privacyNote:
-      'Mock mode: shows area-level zone aggregates and verified shelters only. Exact vulnerable-person locations are restricted.',
+      'Demo activity markers show approximate neighbourhoods, not individual locations.',
+    activeVolunteers: ['PUBLIC', 'CITIZEN'].includes(role) ? groupMapActivity(MOCK_VOLUNTEERS
+      .filter(v => v.areaId === areaId && (v.available || v.activeTaskCount > 0))) : undefined,
+    helpNeeded: role === 'VOLUNTEER' ? groupMapActivity(MOCK_INCIDENTS
+      .filter(i => i.areaId === areaId && i.sourceType === 'VERIFIED_REPORT' && i.status === 'ASSISTANCE_REQUIRED')
+      .map(i => ({ lat: i.approximateLat, lng: i.approximateLng }))) : undefined,
     zones: [
       {
         areaId,

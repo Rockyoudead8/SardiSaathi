@@ -31,7 +31,8 @@ Report and donation creation accept an optional `photoObjectKey` from the privat
 | GET | `/intelligence/overview/authenticated?areaId=...` | Same overview via Cognito JWT authorizer | Authenticated roles |
 | GET | `/intelligence/weather?areaId=...` | Current conditions & 24h forecast with provenance/freshness | Public-safe |
 | GET | `/intelligence/alerts?areaId=...` | Deterministic threshold cold-wave alerts | Public-safe |
-| GET | `/intelligence/risk-map?areaId=...` (alias `/intelligence/map`) | Area zone aggregates & verified public shelters only (no private incident coords) | Public-safe |
+| GET | `/intelligence/risk-map?areaId=...` (alias `/intelligence/map`) | Zone totals, verified shelters and anonymous neighbourhood counts of volunteers on duty or on an assignment | Public-safe |
+| GET | `/intelligence/risk-map/authenticated?areaId=...` | Role-aware map. Volunteers see neighbourhood counts of verified incidents awaiting assistance. Records without coordinates are counted separately. | JWT |
 | GET | `/intelligence/resource-gaps?areaId=...` | Estimated demand vs verified shelter stock gaps | Public-safe |
 | GET | `/intelligence/areas/{areaId}/signals` | Area operational signal summary | Public-safe / role-scoped |
 

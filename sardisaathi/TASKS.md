@@ -1,5 +1,9 @@
 # SardiSaathi implementation status
 
+- Citizen maps group active volunteers by approximate neighbourhood; volunteer maps group verified requests awaiting assistance. Both show unmapped records in the area total.
+
+- Citizen home offers four public tasks: find shelter, request help, donate, and track. Verified requests lead the donation form. Receipts can fetch status in place; returning citizens can paste both private receipt values into tracking. Tracking distinguishes offered quantities from verified receipt.
+
 - Area overview reuses incident, shelter and inventory reads across capacity and shortage calculations. Operational inventory reads run in bounded batches; public shelter discovery does not read private inventories.
 
 - Shelter management lives in Admin; there is no separate operator role. Volunteer home and workspace pages show Seva before the shift board.

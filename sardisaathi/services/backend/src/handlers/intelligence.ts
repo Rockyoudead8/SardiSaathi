@@ -35,7 +35,7 @@ export function buildIntelligenceHandler(runtime: BackendRuntime) {
         return jsonResponse(200, await runtime.intelligence.getAlerts(areaId));
       }
       if (route.includes('/intelligence/risk-map') || route.includes('/intelligence/map')) {
-        return jsonResponse(200, await runtime.intelligence.getRiskMap(areaId));
+        return jsonResponse(200, await runtime.intelligence.getRiskMap(areaId, auth));
       }
       if (route.includes('/intelligence/resource-gaps')) {
         return jsonResponse(200, await runtime.intelligence.getResourceGaps(areaId));

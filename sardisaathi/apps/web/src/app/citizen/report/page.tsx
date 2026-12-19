@@ -121,7 +121,7 @@ function Draft({ save }: { save: (data: ReceiptData) => void }) {
     );
   return (
     <div className="split">
-      <Panel title="Report a need" aside={<small>1 of 2 · {area}</small>}>
+      <Panel title="Request help for yourself or someone else" aside={<small>1 of 2 · {area}</small>}>
         <form
           className="stack"
           onSubmit={(e) => {

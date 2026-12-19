@@ -3,6 +3,8 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { Panel, Tag, time } from './Workspace';
 import { useSession } from '@/lib/auth/session';
+import { relief } from '@/lib/api/relief';
+import { TrackingUpdate, type TrackingRecord } from './TrackingUpdate';
 
 export function useSubmission() {
   const lock = useRef(false);
@@ -39,6 +41,8 @@ export type ReceiptData = { trackingToken: string; status: string; createdAt: st
 export function Receipt({ result, reset }: { result: ReceiptData; reset: () => void }) {
   const s = useSession();
   const [copied, set] = useState('');
+  const [update, setUpdate] = useState<TrackingRecord>();
+  const tracking = useSubmission();
   const id = 'incidentId' in result ? result.incidentId : result.donationId;
   return (
     <Panel
@@ -96,13 +100,16 @@ export function Receipt({ result, reset }: { result: ReceiptData; reset: () => v
           </>
         )}
         <div className="line">
-          <Link className="primary" href="/citizen/track">
-            Track status
-          </Link>
+          {result.trackingToken === 'ALREADY_ISSUED' ? <Link className="primary" href="/citizen/track">Track with original receipt</Link> :
+            <button className="primary" disabled={tracking.busy} onClick={() => tracking.run(async () => {
+              setUpdate(await relief(s).track('incidentId' in result ? 'incidents' : 'donations', id, result.trackingToken));
+            })}>{tracking.busy ? 'Checking…' : update ? 'Refresh status' : 'incidentId' in result ? 'Track this report' : 'Track this donation'}</button>}
           <button className="quiet" onClick={reset}>
             Start another
           </button>
         </div>
+        {tracking.feedback}
+        {update && <TrackingUpdate record={update} />}
       </div>
     </Panel>
   );

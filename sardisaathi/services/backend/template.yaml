@@ -1,5 +1,8 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
+Metadata:
+  AWSToolsMetrics:
+    AWSAgentToolkit: aws-cloudformation@3
 Description: SardiSaathi — Modular Serverless Backend (Teammate 1)
 
 Parameters:
@@ -257,6 +260,9 @@ Resources:
     Type: AWS::Serverless::Function
     Metadata:
       SkipBuild: true
+      com.aws.cloudformation.Context:
+        why: Serves area intelligence and role-specific map activity.
+        must: Use verified JWT identity for volunteer map data; public activity is anonymous and grouped.
     Properties:
       CodeUri: bundles/intelligence/
       Handler: intelligence.handler
@@ -315,6 +321,14 @@ Resources:
             ApiId: !Ref SardiSaathiHttpApi
             Path: /intelligence/map
             Method: GET
+        RiskMapAuth:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiSaathiHttpApi
+            Path: /intelligence/risk-map/authenticated
+            Method: GET
+            Auth:
+              Authorizer: CognitoJwtAuthorizer
         ResourceGaps:
           Type: HttpApi
           Properties:

@@ -52,10 +52,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const page = path.split('/')[2] || '';
   const title = path.startsWith('/citizen')
     ? ({
-        report: 'Report a need',
+        report: 'Request help',
         shelters: 'Find shelter',
         donations: 'Donate supplies',
-        track: 'Track status',
+        track: 'Track a report or donation',
         rewards: 'SardiPoints',
       }[page] ?? 'Citizen services')
     : path.startsWith('/volunteer')
@@ -68,7 +68,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ? 'Response overview'
             : r === 'VOLUNTEER'
               ? 'Volunteer shift'
-              : 'Cold wave overview';
+              : 'Citizen services';
   const blocked =
     path.startsWith('/admin') && (!ops || !nav.some((n) => n[0] === page));
   return (

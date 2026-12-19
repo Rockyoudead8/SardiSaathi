@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import type { DonationPublicView, PublicIncidentView } from '@sardisaathi/shared-contracts';
-import { Panel, Tag, time, human, field, Input } from '@/components/shared/Workspace';
+import { Panel, field, Input } from '@/components/shared/Workspace';
+import { TrackingUpdate } from '@/components/shared/TrackingUpdate';
 import { useSubmission } from '@/components/shared/Submission';
 import { useSession } from '@/lib/auth/session';
 import { relief } from '@/lib/api/relief';
@@ -31,6 +32,7 @@ export default function Track() {
           }}
         >
           <fieldset disabled={busy} className="stack">
+            <p>Paste both values from your receipt into Reference, or enter them separately.</p>
             <Input
               label="Reference"
               name="reference"
@@ -59,46 +61,11 @@ export default function Track() {
           {feedback}
         </form>
       </Panel>
-      <Panel title="Latest update" aside={data && <Tag value={data.status} />}>
+      <Panel title="Latest update">
         {!data ? (
           <p>Enter both values from your receipt. Keep your tracking token private.</p>
         ) : (
-          <div className="stack" role="status">
-            {'incidentId' in data ? (
-              <>
-                <b>{data.approximateLocation}</b>
-                <p>
-                  {data.needTypes.map(human).join(' · ')} · {data.affectedCount} affected
-                </p>
-                <small>
-                  {human(data.sourceType)} · {human(data.priorityLevel)} priority
-                </small>
-                {data.medicalEscalationRequired && (
-                  <p role="alert">For immediate danger, call 112.</p>
-                )}
-              </>
-            ) : (
-              <>
-                <b>
-                  {data.collectionZone} · {human(data.handoverMethod)}
-                </b>
-                {data.items.map((i) => (
-                  <p key={i.category}>
-                    {human(i.category)} · {i.quantity} {i.unit}
-                  </p>
-                ))}
-                <p>
-                  Verified quantity: {data.verifiedQuantityTotal ?? 0} · {data.pointsCredited ?? 0}{' '}
-                  SardiPoints credited
-                </p>
-                {data.status === 'SUBMITTED' && <small>Registered · awaiting handover</small>}
-                {data.status === 'PENDING_VERIFICATION' && (
-                  <small>Handover recorded · awaiting authorised verification</small>
-                )}
-              </>
-            )}
-            <small>Updated {time(data.updatedAt)}</small>
-          </div>
+          <TrackingUpdate record={data} />
         )}
       </Panel>
     </div>

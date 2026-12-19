@@ -159,6 +159,32 @@ export interface IntelligenceRiskMapResponse {
   privacyNote: string;
   zones: RiskMapZoneSummary[];
   publicShelters: MapPublicShelterPin[];
+  activeVolunteers?: MapActivity;
+  helpNeeded?: MapActivity;
+}
+
+export interface MapActivity {
+  cells: Array<{ lat: number; lng: number; count: number }>;
+  withoutLocation: number;
+}
+
+/** Group records into roughly kilometre-wide neighbourhoods; never return individual coordinates. */
+export function groupMapActivity(locations: Array<{ lat?: number; lng?: number }>): MapActivity {
+  const cells = new Map<string, MapActivity['cells'][number]>();
+  let withoutLocation = 0;
+  for (const { lat, lng } of locations) {
+    if (lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+      withoutLocation++;
+      continue;
+    }
+    const centerLat = Number(lat.toFixed(2));
+    const centerLng = Number(lng.toFixed(2));
+    const key = `${centerLat},${centerLng}`;
+    const cell = cells.get(key);
+    if (cell) cell.count++;
+    else cells.set(key, { lat: centerLat, lng: centerLng, count: 1 });
+  }
+  return { cells: [...cells.values()], withoutLocation };
 }
 
 export interface IntelligenceResourceGapsResponse {

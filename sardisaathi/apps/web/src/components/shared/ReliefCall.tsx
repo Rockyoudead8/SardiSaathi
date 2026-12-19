@@ -573,7 +573,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
           <p>
             {volunteer
               ? 'Your hands-free relief partner.'
-              : 'Someone to help you take the next step.'}
+              : 'बोलकर मदद लें · Speak or type in Hindi, Hinglish, or English.'}
           </p>
         </div>
         <button className="quiet agent-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>

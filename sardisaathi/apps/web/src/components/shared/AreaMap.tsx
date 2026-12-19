@@ -18,6 +18,10 @@ export function AreaMap({
   const box = useRef<HTMLDivElement>(null),
     [offline, setOffline] = useState(false);
   const zone = map.zones[0];
+  const activity = map.helpNeeded ?? map.activeVolunteers;
+  const layer = map.helpNeeded ? 'Help needed' : 'Active volunteers';
+  const noun = map.helpNeeded ? 'verified request' : 'active volunteer';
+  const total = activity && activity.cells.reduce((n, cell) => n + cell.count, activity.withoutLocation);
   useEffect(() => {
     let disposed = false,
       clean = () => {};
@@ -56,8 +60,9 @@ export function AreaMap({
           layer: string,
           lat: number | undefined,
           lng: number | undefined,
-          color: string,
-          text: string,
+           color: string,
+           text: string,
+           count?: number,
         ) => {
           if (lat == null || lng == null) return;
           const popup = document.createElement('span');
@@ -65,10 +70,13 @@ export function AreaMap({
           const group = groups[layer] ?? (groups[layer] = L.layerGroup().addTo(view));
           L.marker([lat, lng], {
             title: text,
+            alt: text,
+            zIndexOffset: count == null ? 0 : 500,
             icon: L.divIcon({
               className: 'pin',
-              html: '<i style="background:' + color + '"></i>',
-              iconSize: [18, 18],
+              html: count == null ? '<i style="background:' + color + '"></i>'
+                : `<b style="background:${color}">${Number(count)}</b>`,
+              iconSize: count == null ? [18, 18] : [30, 30],
             }),
           })
             .bindPopup(popup)
@@ -89,6 +97,14 @@ export function AreaMap({
             ),
           );
         volunteers?.forEach((v) => marker('Volunteers', v.lat, v.lng, '#355de4', v.displayName));
+        activity?.cells.forEach(cell => marker(layer, cell.lat, cell.lng,
+          map.helpNeeded ? '#aa4125' : '#355de4',
+          `${cell.count} ${noun}${cell.count === 1 ? '' : 's'} in this neighbourhood (approx.)`, cell.count));
+        if (activity?.cells.length) {
+          const bounds = L.latLngBounds(activity.cells.map(cell => [cell.lat, cell.lng]));
+          map.publicShelters.forEach(p => bounds.extend([p.lat, p.lng]));
+          view.fitBounds(bounds, { padding: [28, 28], maxZoom: 15 });
+        }
         if (Object.keys(groups).length)
           L.control.layers({}, groups, { position: 'topright' }).addTo(view);
       })
@@ -97,15 +113,20 @@ export function AreaMap({
       disposed = true;
       clean();
     };
-  }, [zone, map, reports, volunteers]);
+  }, [zone, map, reports, volunteers, activity, layer, noun]);
   return (
     <>
       <div ref={box} className="map" aria-label="Area map" />
       <div className="legend">
         <span> Shelters</span>
-        {reports && <span> Reports</span>}
-        {volunteers && <span> Volunteers</span>}
+        {reports && <span className="needs-key"> Reports</span>}
+        {volunteers && <span className="volunteers-key"> Volunteers</span>}
+        {activity && <span className={map.helpNeeded ? 'needs-key' : 'volunteers-key'}> {layer}: {total}</span>}
       </div>
+      {activity && <p className="text-sm">{total === 0 ? `No ${noun}s recorded in this area.` :
+        map.helpNeeded ? 'Numbers show verified requests awaiting assistance by neighbourhood.' :
+        'Numbers show volunteers on duty or on an assignment by neighbourhood.'}
+        {activity.withoutLocation > 0 && ` ${activity.withoutLocation} included in the total without a map location.`}</p>}
       <small>
         {offline ? 'Map tiles unavailable · ' : ''}Area records · {time(map.updatedAt)}
       </small>

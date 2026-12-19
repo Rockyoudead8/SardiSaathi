@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { Panel, time, Tag, useData, Empty } from '@/components/shared/Workspace';
 import { apiClient } from '@/lib/api/client';
 
@@ -89,9 +90,9 @@ export default function Shelters() {
                 className="link"
                 target="_blank"
                 rel="noreferrer"
-                href={`https://www.google.com/maps/search/?api=1&query=${h.lat},${h.lng}`}
+                href={`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}`}
               >
-                View map ↗
+                Directions ↗
               </a>
             </div>
             <small>
@@ -101,7 +102,13 @@ export default function Shelters() {
           </article>
         ))}
         {matches && !matches.length && (
-          <Empty>No open shelters match. Try another area or fewer filters.</Empty>
+          <div className="stack">
+            <Empty>No open shelters match. Choose another area above or request help here.</Empty>
+            <div className="line">
+              {(search || beds !== '1') && <button className="quiet" onClick={() => { set('1'); filter(''); }}>Clear filters</button>}
+              <Link className="quiet" href="/citizen/report">Request shelter help</Link>
+            </div>
+          </div>
         )}
       </Panel>
       <div className="stack">

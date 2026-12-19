@@ -39,6 +39,9 @@ try {
   await see(citizen, 'Report submitted');
   const [id, token] = await citizen.locator('code.receipt').allTextContents();
   assert(id && token);
+  await button(citizen, 'Track this report');
+  await see(citizen, 'Report received.');
+  assert(!citizen.url().includes(token));
   await fit(citizen);
   const admin = await page('ADMIN', '/admin/incidents/' + id);
   const photoLink = admin.getByRole('link', { name: 'View private photo' });
@@ -88,7 +91,7 @@ try {
   await see(admin, 'Assistance verified');
   async function track(ref, secret, status) {
     await citizen.getByRole('link', { name: 'Home', exact: true }).click();
-    await citizen.getByRole('link', { name: 'Track status', exact: true }).click();
+    await citizen.getByRole('link', { name: /^Track a report or donation/ }).click();
     await citizen.getByLabel('Reference').fill(ref);
     await citizen.getByLabel('Private tracking token').fill(secret);
     await button(citizen, 'Check status');
@@ -110,6 +113,8 @@ try {
   await button(citizen, 'Confirm donation');
   await see(citizen, 'Donation registered');
   const [donation, key] = await citizen.locator('code.receipt').allTextContents();
+  await button(citizen, 'Track this donation');
+  await see(citizen, 'Offer registered.');
   await admin.getByRole('navigation').getByText('Donations').click();
   const panel = admin.locator('section').filter({ hasText: zone });
   await panel.getByRole('link', { name: 'View private photo' }).waitFor();
@@ -135,7 +140,8 @@ try {
   await see(admin, 'Review recorded');
   await track(donation, key, 'Rewarded');
   await citizen.getByRole('link', { name: 'Home', exact: true }).click();
-  await citizen.getByRole('link', { name: 'SardiPoints' }).click();
+  await citizen.getByRole('link', { name: /^Donate supplies/ }).click();
+  await citizen.getByRole('link', { name: /View points and history/ }).click();
   await see(citizen, donation);
   await fit(citizen);
   await vol.getByRole('link', { name: 'Shift preferences', exact: true }).click();

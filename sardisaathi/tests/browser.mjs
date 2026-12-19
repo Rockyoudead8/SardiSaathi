@@ -106,7 +106,7 @@ try {
     await role('CITIZEN');
     await see('Coordinator access required');
     await page.getByText('Return home').click();
-    await page.getByRole('link', { name: 'SardiPoints' }).waitFor();
+    await page.getByRole('link', { name: /^Track a report or donation/ }).waitFor();
     await fits();
     await role('VOLUNTEER');
     await see('Your shift');

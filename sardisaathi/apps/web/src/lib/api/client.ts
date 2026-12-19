@@ -175,11 +175,11 @@ export const apiClient = {
 
   async getRiskMap(session: SessionState): Promise<ApiResult<IntelligenceRiskMapResponse>> {
     if (session.apiMode === 'mock') {
-      return { data: getMockRiskMap(session.areaId), isMockMode: true };
+      return { data: getMockRiskMap(session.areaId, session.role), isMockMode: true };
     }
     return {
       data: await requestJson<IntelligenceRiskMapResponse>(
-        `/intelligence/risk-map?areaId=${encodeURIComponent(session.areaId)}`,
+        `/intelligence/risk-map${session.isAuthenticated && session.jwtToken ? '/authenticated' : ''}?areaId=${encodeURIComponent(session.areaId)}`,
         session,
       ),
       isMockMode: false,
