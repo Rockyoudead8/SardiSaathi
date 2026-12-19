@@ -25,6 +25,7 @@ const createDonationSchema = z.object({
   matchedDemandId: z.string().max(64).optional(),
   donorDisplayName: z.string().max(100).optional(),
   donorContactOpsOnly: z.string().max(120).optional(),
+  photoObjectKey: z.string().regex(/^evidence\/donation\/\d{4}-\d{2}-\d{2}\/[\da-f-]{36}\.(jpg|png|webp)$/).optional(),
   notes: z.string().max(1000).optional(),
   idempotencyKey: z.string().max(128).optional(),
 });

@@ -1,5 +1,6 @@
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { z } from 'zod';
+import { HANDOFF_BLOCK_REASONS, type HandoffBlockReason } from '@sardisaathi/shared-contracts';
 import { extractAuthContext } from '../lib/auth.js';
 import { Errors } from '../lib/errors.js';
 import { getRouteKey, handleError, jsonResponse, parseJsonBody } from '../lib/http.js';
@@ -22,8 +23,8 @@ const createTaskSchema = z.object({
   donationId: z.string().max(64).optional(),
   shelterId: z.string().max(64).optional(),
   areaId: z.string().min(2).max(64),
-  title: z.string().min(3).max(160),
-  instructions: z.string().min(5).max(1500),
+  title: z.string().trim().min(3).max(160),
+  instructions: z.string().trim().min(5).max(1500),
   needTypes: z
     .array(z.enum(['BLANKET', 'SHELTER', 'WARM_CLOTHING', 'FOOD', 'MEDICAL_EMERGENCY', 'OTHER']))
     .optional(),
@@ -36,6 +37,11 @@ const acceptTaskSchema = z.object({
 
 const updateTaskStatusSchema = z.object({
   status: z.enum(['IN_PROGRESS', 'REASSIGNMENT_REQUESTED', 'CANCELLED', 'COMPLETED']),
+  handoffBlockReason: z
+    .custom<HandoffBlockReason>(
+      (value) => typeof value === 'string' && Object.hasOwn(HANDOFF_BLOCK_REASONS, value),
+    )
+    .optional(),
   note: z.string().max(500).optional(),
   resourceUsage: z
     .array(
@@ -49,6 +55,7 @@ const updateTaskStatusSchema = z.object({
 });
 
 const completeTaskSchema = z.object({
+  handoffDelivered: z.literal(true).optional(),
   evidenceObjectKey: z.string().min(5).max(256),
   note: z.string().max(500).optional(),
   resourceUsage: z
@@ -74,20 +81,21 @@ export function buildVolunteersTasksHandler(runtime: BackendRuntime) {
       if (method === 'GET' && route.includes('/volunteers/nearby')) {
         const areaId = event.queryStringParameters?.areaId;
         return jsonResponse(200, {
-          items: await runtime.volunteersTasks.listNearbyVolunteers(auth, areaId),
+          items: await runtime.volunteersTasks.listNearbyVolunteers(
+            auth, areaId, event.queryStringParameters?.includeOffDuty === 'true',
+          ),
         });
       }
 
       if (method === 'PUT' && route.includes('/volunteers/profile')) {
-        const body = parseJsonBody(event, upsertProfileSchema);
+        const body = parseJsonBody(event, z.union([upsertProfileSchema, z.object({ available: z.boolean() }).strict()]));
+        if (!('areaId' in body)) return jsonResponse(200, await runtime.volunteersTasks.setAvailability(auth, body.available));
         return jsonResponse(200, await runtime.volunteersTasks.upsertVolunteerProfile(body, auth));
       }
 
       if (method === 'GET' && route.includes('/tasks/nearby')) {
         const areaId = event.queryStringParameters?.areaId;
-        return jsonResponse(200, {
-          items: await runtime.volunteersTasks.listNearbyTasks(auth, areaId),
-        });
+        return jsonResponse(200, await runtime.volunteersTasks.taskBoard(auth, areaId));
       }
 
       if (method === 'POST' && route.endsWith('/tasks')) {

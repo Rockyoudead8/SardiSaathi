@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3000",
+    "dev": "next dev --turbopack -p 3000",
     "build": "next build",
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
@@ -13,6 +13,8 @@
     "@fontsource-variable/manrope": "^5.1.0",
     "@sardisaathi/shared-contracts": "*",
     "leaflet": "^1.9.4",
+    "livekit-client": "^2.26.3",
+    "livekit-server-sdk": "^2.20.2",
     "lucide-react": "^0.468.0",
     "next": "^15.1.0",
     "react": "^19.0.0",

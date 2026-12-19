@@ -28,12 +28,11 @@ const nav = [
   ['analytics', 'Analytics', ChartNoAxesCombined],
 ] as const;
 const roles: Record<UserRole, string> = {
-  PUBLIC: 'Public',
+  PUBLIC: 'Citizen',
   CITIZEN: 'Citizen',
   VOLUNTEER: 'Volunteer',
   ADMIN: 'Admin',
-  NGO: 'NGO',
-  SHELTER_OPERATOR: 'Shelter operator',
+  NGO: 'Admin',
 };
 export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
@@ -49,24 +48,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [rev, refresh] = useState(0);
-  const ops = r === 'ADMIN' || r === 'NGO',
-    operator = r === 'SHELTER_OPERATOR';
-  const allowed = nav.filter(
-    ([page]) => !page || ops || (operator && ['shelters', 'donations'].includes(page)),
-  );
+  const ops = r === 'ADMIN' || r === 'NGO';
   const page = path.split('/')[2] || '';
-  const title =
-    page === 'incidents' && path.split('/')[3]
-      ? 'Incident review'
-      : page
-        ? nav.find((n) => n[0] === page)?.[1]
-        : ops || operator
-          ? 'Response overview'
-          : r === 'VOLUNTEER'
-            ? 'Volunteer overview'
-            : 'Cold wave overview';
+  const title = path.startsWith('/citizen')
+    ? ({
+        report: 'Report a need',
+        shelters: 'Find shelter',
+        donations: 'Donate supplies',
+        track: 'Track status',
+        rewards: 'SardiPoints',
+      }[page] ?? 'Citizen services')
+    : path.startsWith('/volunteer')
+      ? 'Volunteer workspace'
+      : page === 'incidents' && path.split('/')[3]
+        ? 'Incident review'
+        : page
+          ? nav.find((n) => n[0] === page)?.[1]
+          : ops
+            ? 'Response overview'
+            : r === 'VOLUNTEER'
+              ? 'Volunteer shift'
+              : 'Cold wave overview';
   const blocked =
-    path.startsWith('/admin') && (!(ops || operator) || !allowed.some((n) => n[0] === page));
+    path.startsWith('/admin') && (!ops || !nav.some((n) => n[0] === page));
   return (
     <>
       <header className="top">
@@ -77,9 +81,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
             SardiSaathi
           </Link>
-          {allowed.length > 1 && (
+          {ops && (
             <nav>
-              {allowed.map(([key, label, Icon]) => (
+              {nav.map(([key, label, Icon]) => (
                 <Link
                   key={key}
                   aria-current={key === page ? 'page' : undefined}
@@ -99,17 +103,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <span className="avatar">{roles[r].slice(0, 2)}</span>
                   <select
                     aria-label="Demo role"
-                    value={r}
+                    value={r === 'PUBLIC' ? 'CITIZEN' : r === 'NGO' ? 'ADMIN' : r}
                     onChange={(e) => s.switchDemoSession(e.target.value as UserRole)}
                   >
-                    {Object.entries(roles).map(([key, name]) => (
-                      <option key={key} value={key}>
-                        {name}
-                      </option>
-                    ))}
+                    {Object.entries(roles)
+                      .filter(([key]) => key !== 'PUBLIC' && key !== 'NGO')
+                      .map(([key, name]) => (
+                        <option key={key} value={key}>
+                          {name}
+                        </option>
+                      ))}
                   </select>
                   <ChevronDown size={15} />
                 </label>
+                {(r === 'PUBLIC' || r === 'CITIZEN') && (
+                  <button
+                    className="link"
+                    onClick={() => (r === 'PUBLIC' ? s.switchDemoSession('CITIZEN') : s.signOut())}
+                  >
+                    {r === 'PUBLIC' ? 'Demo sign in' : 'Sign out'}
+                  </button>
+                )}
               </>
             ) : s.isAuthenticated ? (
               <button className="quiet" onClick={s.signOut}>

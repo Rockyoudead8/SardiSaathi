@@ -14,6 +14,7 @@ export interface VulnerabilitySignals {
 }
 
 export interface CreateIncidentRequest {
+  idempotencyKey?: string;
   areaId: string;
   approximateLocation: string;
   exactLandmarkOpsOnly?: string;
@@ -27,6 +28,7 @@ export interface CreateIncidentRequest {
   language?: 'hi' | 'en' | 'hinglish';
   sourceChannel: 'WEB_FORM' | 'VOICE_AGENT' | 'CITIZEN_AGENT' | 'ADMIN_ENTRY';
   voiceAudioObjectKey?: string;
+  photoObjectKey?: string;
   transcriptText?: string;
 }
 
@@ -58,6 +60,7 @@ export interface PublicIncidentView {
   priorityLevel: PriorityLevel;
   medicalEscalationRequired: boolean;
   sourceType: SourceType;
+  coordinatorFollowUp?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -74,12 +77,15 @@ export interface OperationalIncidentView extends PublicIncidentView {
   verifiedBy?: string;
   verifiedAt?: string;
   assignedTaskId?: string;
+  lastBlockedTaskId?: string;
   voiceAudioPresignedUrl?: string;
+  photoUrl?: string;
   transcriptText?: string;
   isSyntheticDemo?: boolean;
 }
 
 export interface UpdateIncidentStatusRequest {
+  reviewedHandoffAt?: string;
   status: IncidentStatus;
   note?: string;
   evidenceObjectKey?: string;

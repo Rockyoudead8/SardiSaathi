@@ -27,8 +27,10 @@ const createIncidentSchema = z.object({
     .optional(),
   description: z.string().min(5).max(2000),
   reporterContactOpsOnly: z.string().max(120).optional(),
+  photoObjectKey: z.string().regex(/^evidence\/report\/\d{4}-\d{2}-\d{2}\/[\da-f-]{36}\.(jpg|png|webp)$/).optional(),
   language: z.enum(['hi', 'en', 'hinglish']).optional(),
   sourceChannel: z.enum(['WEB_FORM', 'VOICE_AGENT', 'CITIZEN_AGENT', 'ADMIN_ENTRY']),
+  idempotencyKey: z.string().uuid().optional(),
   voiceAudioObjectKey: z.string().max(256).regex(/^voice\/[\w/-]+\.[a-z0-9]+$/i).optional(),
   transcriptText: z.string().max(4000).optional(),
 });
@@ -49,6 +51,7 @@ const updateStatusSchema = z.object({
   ]),
   note: z.string().max(500).optional(),
   evidenceObjectKey: z.string().max(256).optional(),
+  reviewedHandoffAt: z.string().datetime().optional(),
 });
 
 const verifyIncidentSchema = z.object({

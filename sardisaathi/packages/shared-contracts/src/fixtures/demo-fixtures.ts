@@ -129,6 +129,12 @@ export const DEMO_INTELLIGENCE_OVERVIEW_FIXTURE: IntelligenceOverviewResponse = 
 
 export const DEMO_SHELTERS_FIXTURE: ShelterPublicView[] = [
   {
+    shelterId: 'shelter-daryaganj-demo', name: 'Daryaganj Community Room (Demo)', areaId: 'delhi-central-demo',
+    approximateAddress: 'Community hall reception (Demo)', lat: 28.644, lng: 77.242,
+    operatingStatus: 'OPEN', verified: true, capacityBeds: 26, occupiedBeds: 18, availableBeds: 8,
+    amenities: ['blankets', 'warm-meals'], updatedAt: '2026-12-17T20:00:00.000Z', isSyntheticDemo: true,
+  },
+  {
     shelterId: 'shelter-kashmere-demo',
     name: 'Kashmere Gate Night Shelter (Demo)',
     areaId: DEMO_AREA_ID,
@@ -192,6 +198,11 @@ export const DEMO_DONATION_DEMAND_FIXTURE: DonationDemandItem[] = [
 ];
 
 export const DEMO_REWARDS_CATALOGUE_FIXTURE: RewardCatalogueItem[] = [
+  {
+    rewardId: 'demo-winter-kit', title: 'Winter Kit Store Credit (Simulated Demo)',
+    description: 'A sample offer for a wool cap and gloves.', pointsCost: 300,
+    demoOnly: true, redeemable: false, disclaimer: 'Prototype only. Not redeemable at any store.',
+  },
   {
     rewardId: 'demo-badge-warmth-ally',
     title: 'Community Warmth Ally Certificate (Simulated Demo)',

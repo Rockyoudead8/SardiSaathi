@@ -1,6 +1,6 @@
 # SardiSaathi
 
-A cold-wave relief coordination PWA for citizens, volunteers and NGO teams. This build covers the shared home, operations dashboard, backend, contracts and local AWS packaging. Lucky's two frontend routes are integration placeholders. No voice agents are included.
+A cold-wave relief coordination PWA for citizens, volunteers and NGO teams. Includes citizen and volunteer workflows, the operations dashboard, typed APIs, guided voice input and optional [Strands assistants](docs/ai-agents.md).
 
 ## Run the integrated demo
 
@@ -8,22 +8,24 @@ Use Node.js 22 and npm. From the folder with this README, run
 
 ```sh
 npm ci
-npm run dev
+npm run demo
 ```
 
-Open [the app](http://127.0.0.1:3000/) and select **Admin** in the demo role menu. Keep **North Delhi** selected to see seeded records. No AWS credentials or environment file are required. The local HTTP API runs at `http://127.0.0.1:4000`. It uses the same handlers as Lambda with an in-memory store. Restarting the backend resets all demo changes. Use synthetic data only.
+Open [the app](http://127.0.0.1:3000/) and select **Admin** in the demo role menu. Keep **North Delhi** selected to see the single labeled example blanket report and its linked handoff. New reports and donations arrive through the local API when submitted. No AWS credentials or environment file are required. The local HTTP API runs at `http://127.0.0.1:4000`. It uses the same handlers as Lambda with an in-memory store. The local backend streams queue changes to Dispatch and Volunteer on successful writes. Deployed API clients refresh visible queues by polling. Restarting the local backend resets all demo changes. Use synthetic data only.
 
 Weather comes from Open-Meteo when available. Leaflet loads OpenStreetMap tiles over the internet. The weather card labels its source and time. Stale or missing weather suppresses new threshold alerts. Demo records do not represent live assistance. The browser never caches private reports for offline use.
 
 [Desktop overview](docs/screenshots/overview.png) · [Mobile overview](docs/screenshots/mobile.png) · [Public home](docs/screenshots/public.png)
 
+`npm run demo` builds the pages before serving them, avoiding first-click compilation. To restart that same local build without compiling again, use `npm run demo:start`. After editing the app, run `npm run demo` to refresh the build, or use `npm run dev` for Turbopack hot reload. The launchers use the same ports; run one at a time.
+
 ## Demo walkthrough
 
-1. Open the public home. Inspect the forecast, verified shelter pins and donation demand. Public visitors cannot see individual incident pins.
-2. Switch to Admin. Open **Incidents** and select **Kashmere Gate metro**. Review the priority factors and click **Verify report**. Add instructions and publish the task. Inspect **Dispatch** to see the available task.
-3. A volunteer must explicitly accept the task, mark it in progress and submit evidence via the API. The browser test performs these calls with a synthetic volunteer and evidence reference. Return to incident review, check evidence and verify the resolution. To reassign, cancel the active task in Dispatch and publish another from the incident.
+1. From the public or Citizen home choose **Report a need**. Try “बाहर एक बुजुर्ग को कंबल चाहिए” with Hindi speech or type it and select **Suggest needs from description**. Enter a general location and count, review and confirm. Copy both receipt values before leaving. Under **Track status**, paste both into Reference or enter them separately.
+2. Use **Home** before switching roles, or use separate tabs for each role. As Admin, open **Incidents**, find the new report by ID and click **Verify report**. Add instructions and publish the task. Inspect **Dispatch** to see the available task.
+3. As Volunteer, mark yourself on duty and open **Available tasks** on the shift board. Choose a task, confirm acceptance, then open the assignment, start it and attach a synthetic photo. Return as Admin to review the evidence. Report, donation and evidence images use expiring links; the local API holds photos in memory until restart. The browser-only mock records a reference only.
 4. Open **Shelters** to update capacity or adjust stock. A negative quantity removes supplies. Add a reason for the audit log.
-5. In **Donations**, open the four-blanket receipt. Verify two new blankets. The demo policy credits 120 SardiPoints to the donor once. Switch to Citizen and return home to see the balance. These points have no cash value.
+5. As Citizen register two new blankets for pickup. As Admin, publish the pickup under **Donations**. As Volunteer, accept, start and record physical handover at the collection point. Submit evidence for task review. As Admin verify actual quantities and condition in **Donations**. Check **SardiPoints** as Citizen for the credit and simulated rewards. Anonymous donations earn no points.
 6. **Analytics** shows recent reports by day and priority, resource gaps, verified activity and a situation summary. Switch to East Delhi for an empty queue.
 
 ## Verification
@@ -34,10 +36,13 @@ Run these checks with the dev server stopped. Rebuilding shared contracts can re
 npm run lint
 npm run typecheck
 npm test
+npm run test:speech
 npm run build
 ```
 
 For a browser check start a fresh `npm run dev`, then run `npm run test:browser` in a second terminal. It uses installed Chrome via Playwright Core and changes the local demo state. Restart the demo before repeating. Set BROWSER_CHANNEL to msedge for installed Edge. The integrated test uses localhost only for API writes.
+
+Run `npm run test:relief` against the integrated demo for the cross-role report, evidence, donation and tracking walkthrough. The Chrome test supplies a synthetic microphone and a fixed Hindi transcript. `test:speech` uses mocked network responses. Neither proves live AWS speech or real-device recognition quality.
 
 ## Team integration
 
@@ -46,8 +51,8 @@ For a browser check start a fresh `npm run dev`, then run `npm run test:browser`
 | packages/shared-contracts | Request, response and fixture types |
 | services/backend | SAM, Lambda APIs, DynamoDB, Cognito, private S3, weather and role checks |
 | apps/web | Shared navigation, home, map and Admin/NGO operations |
-| apps/web/src/app/citizen and volunteer | Lucky's existing placeholders |
-| services/agents | Reserved for Lucky |
+| apps/web/src/app/citizen and volunteer | Reporting, tracking, shelter discovery, contributions, volunteer tasks and assignments |
+| services/agents | Role-scoped Strands tools, structured turns and offline tests |
 
 Use [API contracts](docs/api-contracts.md) and the [data model](docs/database-schema.md). For UI-only development, `npm run dev:web` with no API URL uses browser fixtures. The mock adapter resets on reload and approximates derived counts. Use the integrated demo to test business logic. The separate API command is `npm run dev:backend`.
 

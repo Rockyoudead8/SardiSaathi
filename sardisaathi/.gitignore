@@ -26,6 +26,7 @@ Thumbs.db
 coverage/
 
 .next/
+.next-dev/
 next-env.d.ts
 
 services/backend/bundles/

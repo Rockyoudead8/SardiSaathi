@@ -20,6 +20,7 @@ export interface CreateDonationRequest {
   matchedDemandId?: string;
   donorDisplayName?: string;
   donorContactOpsOnly?: string;
+  photoObjectKey?: string;
   notes?: string;
   idempotencyKey?: string;
 }
@@ -48,6 +49,7 @@ export interface DonationPublicView {
 }
 
 export interface DonationOperationalView extends DonationPublicView {
+  photoUrl?: string;
   donorId?: string;
   donorDisplayName?: string;
   matchedDemandId?: string;

@@ -3,6 +3,18 @@ import { buildIncidentsHandler } from '../src/handlers/incidents.js';
 import { createTestContext, makeApiEvent } from './helpers.js';
 
 describe('Incidents workflow, priority, duplicates, and privacy', () => {
+  it('records a retried voice report once without reissuing the private receipt', async () => {
+    const { runtime } = createTestContext();
+    const handler = buildIncidentsHandler(runtime);
+    const event = makeApiEvent({ method: 'POST', path: '/incidents', body: {
+      sourceChannel: 'VOICE_AGENT', areaId: 'delhi-north-demo', approximateLocation: 'Civil Lines',
+      description: 'Blankets requested', needTypes: ['BLANKET'],
+      idempotencyKey: 'c1b9666e-9157-4b57-8a2d-27c05fbb206f',
+    } });
+    const results = await Promise.all([handler(event), handler(event)]);
+    expect(results.map(r => r.statusCode).sort()).toEqual([201, 409]);
+    expect(results.find(r => r.statusCode === 409)?.body).not.toContain('trackingToken');
+  });
   it('persists a citizen report, hides sensitive ops fields on public tracking, and exposes them to Admin', async () => {
     const { runtime } = createTestContext();
     const handler = buildIncidentsHandler(runtime);
@@ -25,6 +37,7 @@ describe('Incidents workflow, priority, duplicates, and privacy', () => {
           },
           description: 'Elderly person shivering outdoors without a blanket',
           reporterContactOpsOnly: '+91-9876543210',
+          photoObjectKey: 'evidence/report/2026-12-19/7ae13c4a-cbe8-4b3c-b9a3-1bcfffa40fe7.png',
           language: 'hi',
           sourceChannel: 'VOICE_AGENT',
         },
@@ -53,6 +66,8 @@ describe('Incidents workflow, priority, duplicates, and privacy', () => {
     expect(publicView.incidentId).toBe(created.incidentId);
     expect(publicView.exactLandmarkOpsOnly).toBeUndefined();
     expect(publicView.reporterContactOpsOnly).toBeUndefined();
+    expect(publicView.photoObjectKey).toBeUndefined();
+    expect(publicView.photoUrl).toBeUndefined();
 
     // 3. Invalid tracking token is rejected
     const badTrackRes = await handler(

@@ -5,6 +5,7 @@ import type {
   IncidentStatus,
   OperationalIncidentView,
   PublicIncidentView,
+  TaskRecord,
   UpdateIncidentStatusRequest,
   VerifyIncidentRequest,
 } from '@sardisaathi/shared-contracts';
@@ -26,7 +27,7 @@ import type { BackendConfig } from '../lib/config.js';
 import { Errors } from '../lib/errors.js';
 import { logInfo } from '../lib/logger.js';
 import type { EvidenceStorage } from '../lib/s3.js';
-import { ConditionalCheckError, type DataStore, type TransactOperation } from '../lib/store.js';
+import { ConditionalCheckError, type DataStore, type StoreItem, type TransactOperation } from '../lib/store.js';
 import type { AlertNotifier } from './notifications.service.js';
 
 export class IncidentsService {
@@ -106,22 +107,37 @@ export class IncidentsService {
       sourceType: 'UNVERIFIED_REPORT',
       sourceChannel: req.sourceChannel,
       voiceAudioObjectKey: req.voiceAudioObjectKey,
+      photoObjectKey: req.photoObjectKey,
       transcriptText: req.transcriptText,
       createdAt: now,
       updatedAt: now,
     };
 
-    await this.store.put(stored, [{ type: 'NOT_EXISTS' }]);
-
+    const writes: TransactOperation[] = [
+      { op: 'PUT', item: stored, conditions: [{ type: 'NOT_EXISTS' }] },
+    ];
     if (auth.isAuthenticated && auth.userId) {
-      await this.store.put({
+      writes.push({ op: 'PUT', item: {
         PK: `USER#${auth.userId}`,
         SK: `INCIDENT#${now}#${incidentId}`,
         incidentId,
         areaId: req.areaId,
         status: initialStatus,
         createdAt: now,
-      });
+      } });
+    }
+    if (req.idempotencyKey) {
+      writes.push({ op: 'PUT', item: {
+        PK: `IDEMPOTENCY#INCIDENT_CREATE#${auth.userId ?? 'anonymous'}#${req.idempotencyKey}`,
+        SK: 'REQUEST', incidentId, ttlEpoch: Math.floor(Date.now() / 1000) + 86400,
+      }, conditions: [{ type: 'NOT_EXISTS' }] });
+    }
+    try {
+      await this.store.transactWrite(writes);
+    } catch (err) {
+      if (req.idempotencyKey && err instanceof ConditionalCheckError)
+        throw Errors.conflict('This report request has already been recorded. Check the original receipt.');
+      throw err;
     }
 
     logInfo('incident_created', {
@@ -158,7 +174,7 @@ export class IncidentsService {
     auth: AuthContext,
     filters?: { areaId?: string; status?: IncidentStatus },
   ): Promise<OperationalIncidentView[]> {
-    requireRole(auth, ['ADMIN', 'NGO', 'VOLUNTEER', 'SHELTER_OPERATOR']);
+    requireRole(auth, ['ADMIN', 'NGO', 'VOLUNTEER']);
 
     const items = filters?.areaId
       ? await this.store.queryGsi<StoredIncident>(
@@ -200,7 +216,7 @@ export class IncidentsService {
     }
 
     const isOpsRole =
-      auth.isAuthenticated && ['ADMIN', 'NGO', 'VOLUNTEER', 'SHELTER_OPERATOR'].includes(auth.role);
+      auth.isAuthenticated && ['ADMIN', 'NGO', 'VOLUNTEER'].includes(auth.role);
 
     if (isOpsRole && auth.role === 'VOLUNTEER') {
       const task =
@@ -217,7 +233,11 @@ export class IncidentsService {
       if (item.voiceAudioObjectKey && this.evidenceStorage) {
         audioUrl = await this.evidenceStorage.createPresignedDownloadUrl(item.voiceAudioObjectKey);
       }
-      return toOperationalIncidentView(item, audioUrl);
+      return { ...toOperationalIncidentView(item, audioUrl),
+        ...(auth.role !== 'VOLUNTEER' && item.lastBlockedTaskId
+          ? { lastBlockedTaskId: item.lastBlockedTaskId }
+          : {}),
+        photoUrl: item.photoObjectKey ? await this.evidenceStorage?.createPresignedDownloadUrl(item.photoObjectKey) : undefined };
     }
 
     if (
@@ -269,7 +289,7 @@ export class IncidentsService {
         status: req.status,
         updatedAt: now,
         ...(req.status === 'RESOLVED'
-          ? { sourceType: 'VERIFIED_REPORT' as const, verifiedBy: auth.userId, verifiedAt: now }
+          ? { sourceType: 'VERIFIED_REPORT' as const, verifiedBy: auth.userId, verifiedAt: now, coordinatorFollowUp: false }
           : {}),
       };
       const ops: TransactOperation[] = [
@@ -288,8 +308,18 @@ export class IncidentsService {
       ];
       if (current.assignedTaskId) {
         const pk = 'TASK#' + current.assignedTaskId;
-        const task = await this.store.get(pk, 'DETAILS');
+        const task = await this.store.get<StoreItem & TaskRecord>(pk, 'DETAILS');
         if (!task?.evidenceObjectKey) throw Errors.conflict('Missing task evidence');
+        const submission = task.progressNotes.at(-1);
+        const latestHandoffAt = submission?.handoff?.outcome === 'DELIVERED'
+          ? submission.timestamp
+          : undefined;
+        if (req.reviewedHandoffAt !== latestHandoffAt) {
+          throw Errors.conflict('Review the current handoff evidence before verifying delivery');
+        }
+        if (latestHandoffAt && !(await this.evidenceStorage?.hasTaskPhoto(task.evidenceObjectKey))) {
+          throw Errors.conflict('The handoff photo is unavailable. Request follow-up.');
+        }
         ops.push({
           op: 'UPDATE',
           pk,
@@ -298,6 +328,8 @@ export class IncidentsService {
           conditions: [
             { type: 'EQUALS', attr: 'status', value: 'EVIDENCE_SUBMITTED' },
             { type: 'EQUALS', attr: 'incidentId', value: incidentId },
+            { type: 'EQUALS', attr: 'updatedAt', value: task.updatedAt },
+            { type: 'EQUALS', attr: 'evidenceObjectKey', value: task.evidenceObjectKey },
           ],
         });
         const profile = 'VOLUNTEER#' + task.assignedVolunteerId;

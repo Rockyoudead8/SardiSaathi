@@ -10,6 +10,8 @@
   ],
   "scripts": {
     "dev": "npm run contracts && node dev.mjs",
+    "demo": "npm run contracts && node dev.mjs --demo",
+    "demo:start": "node dev.mjs --demo --reuse-build",
     "dev:backend": "npm --workspace @sardisaathi/backend run dev",
     "dev:web": "npm --workspace @sardisaathi/web run dev",
     "contracts": "npm --workspace @sardisaathi/shared-contracts run build",
@@ -19,6 +21,9 @@
     "pretypecheck": "npm run contracts",
     "typecheck": "npm --workspace @sardisaathi/shared-contracts run typecheck && npm --workspace @sardisaathi/backend run typecheck && npm --workspace @sardisaathi/web run typecheck",
     "test:browser": "node tests/browser.mjs",
+    "test:relief": "node tests/relief.mjs",
+    "test:speech": "tsx --tsconfig apps/web/tsconfig.json tests/speech.mjs",
+    "test:dialogue": "tsx --tsconfig apps/web/tsconfig.json tests/dialogue.cjs",
     "lint": "npm -w @sardisaathi/web run lint",
     "test": "npm --workspace @sardisaathi/backend run test",
     "build": "npm --workspace @sardisaathi/shared-contracts run build && npm --workspace @sardisaathi/backend run build && npm --workspace @sardisaathi/web run build"

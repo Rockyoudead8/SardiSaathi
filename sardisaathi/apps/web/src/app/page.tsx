@@ -19,7 +19,6 @@ import {
   canDispatch,
   queue,
   donations,
-  tasks,
   shelters,
   closed,
   Panel,
@@ -31,7 +30,13 @@ import {
 } from '@/components/shared/Workspace';
 import { AreaMap } from '@/components/shared/AreaMap';
 import { Skyline } from '@/components/shared/Skyline';
+import { ReliefCall } from '@/components/shared/ReliefCall';
+import { CitizenActions } from '@/components/shared/ReliefNav';
+import { useSession } from '@/lib/auth/session';
+import dynamic from 'next/dynamic';
 import type { IntelligenceOverviewResponse as Overview } from '@sardisaathi/shared-contracts';
+
+const TaskBoard = dynamic(() => import('@/components/volunteer/TaskBoard').then(m => m.TaskBoard));
 
 function Weather({ info }: { info: Overview }) {
   const w = info.weather,
@@ -109,43 +114,46 @@ function Weather({ info }: { info: Overview }) {
 }
 import { Gaps } from '@/components/shared/Insights';
 export default function Home() {
+  const s = useSession();
+  const volunteer = s.role === 'VOLUNTEER';
+  const citizen = s.role === 'CITIZEN' || s.role === 'PUBLIC';
+  return <div className="stack">
+    {citizen && <CitizenActions />}
+    {(volunteer || citizen) && <div className="relief"><ReliefCall volunteer={volunteer} /></div>}
+    {volunteer && <TaskBoard view="mine" />}
+    <AreaOverview />
+  </div>;
+}
+function AreaOverview() {
+  const intelligence = useData(async (s) => (await api.getIntelligenceOverview(s, !canDispatch(s.role))).data, true);
+  const map = useData(async (s) => (await api.getRiskMap(s)).data, true);
   const { s, data, feedback } = useData(async (s) => {
     const ops = canDispatch(s.role),
-      vol = s.role === 'VOLUNTEER',
-      staff = ops || s.role === 'SHELTER_OPERATOR';
-    const [overview, map, reports, people, gifts, jobs, beds, points, demand] = await Promise.all([
-      api.getIntelligenceOverview(s, !ops),
-      api.getRiskMap(s),
+      vol = s.role === 'VOLUNTEER';
+    const [reports, people, gifts, beds, demand] = await Promise.all([
       ops ? queue(s) : undefined,
       ops ? api.listNearbyVolunteers(s) : undefined,
-      staff ? donations(s) : [],
-      vol ? tasks(s) : [],
-      !ops ? shelters(s) : [],
-      s.role === 'CITIZEN' ? api.balance(s) : undefined,
-      !staff && !vol ? api.getDonationDemand(s) : undefined,
+      ops ? donations(s) : [],
+      !ops && !vol ? shelters(s) : [],
+      !ops && !vol ? api.getDonationDemand(s) : undefined,
     ]);
     return {
-      info: overview.data,
-      map: map.data,
       reports,
       people: people?.data,
       gifts,
-      jobs,
       beds,
-      points,
       demand,
     };
   }, true);
-  if (!data) return feedback;
-  const { info, map, reports, people, gifts, jobs, beds, points, demand } = data;
-  const stats = info.incidentSummary,
-    capacity = info.shelterSummary,
-    ready = info.volunteerReadiness;
-  const pending = gifts.filter((g) => g.status === 'PENDING_VERIFICATION').length;
+  const info = intelligence.data;
+  const { reports, people, gifts, beds, demand } = data ?? {};
+  const stats = info?.incidentSummary,
+    capacity = info?.shelterSummary,
+    ready = info?.volunteerReadiness;
+  const pending = gifts?.filter((g) => g.status === 'PENDING_VERIFICATION').length;
   const admin = canDispatch(s.role),
-    vol = s.role === 'VOLUNTEER',
-    operator = s.role === 'SHELTER_OPERATOR';
-  const statsList = [
+    vol = s.role === 'VOLUNTEER';
+  const statsList = stats && capacity ? [
     [
       ClipboardList,
       'Active incidents',
@@ -167,17 +175,17 @@ export default function Home() {
       (ready?.activeVolunteersOnTask ?? 0) + ' on task',
       'volunteers',
     ],
-    [HeartHandshake, 'Pending donations', pending, 'Awaiting verification', 'donations'],
-  ] as const;
+    [HeartHandshake, 'Pending donations', pending ?? '—', 'Awaiting verification', 'donations'],
+  ] as const : [];
   return (
     <div className="stack">
       {feedback}
-      <Weather info={info} />
-      {admin || operator ? (
+      {intelligence.feedback}
+      {info && <Weather info={info} />}
+      {admin && info && stats ? (
         <>
-          <div className={'metrics ' + (operator ? 'two' : '')}>
+          <div className="metrics">
             {statsList
-              .filter(([, , , , page]) => admin || ['shelters', 'donations'].includes(page))
               .map(([Icon, label, value, hint, page]) => (
                 <Link key={page} href={'/admin/' + page} className={'metric ' + page}>
                   <div className="line">
@@ -199,60 +207,15 @@ export default function Home() {
             {stats.reportedUnverified} unverified reports
           </div>
         </>
-      ) : (
-        <div className="shortcuts">
-          {(vol
-            ? ['Volunteer tasks', 'Active assignments', 'Voice assistant']
-            : [
-                'Report a need',
-                'Find shelter',
-                'Donate supplies',
-                ...(points != null ? ['Track reports', points + ' SardiPoints'] : []),
-              ]
-          ).map((label, i) =>
-            i === 1 && !vol ? (
-              <a key={label} className="primary" href="#shelters">
-                {label} ↓
-              </a>
-            ) : (
-              <Link className="soon" key={label} href={vol ? '/volunteer' : '/citizen'}>
-                {label} <small>Coming soon</small>
-              </Link>
-            ),
-          )}
-        </div>
-      )}
+      ) : null}
       <div className="split">
         {reports ? (
           <Panel title="Priority incidents" href="/admin/incidents">
             <IncidentRows items={reports.filter((i) => !closed(i)).slice(0, 5)} />
           </Panel>
-        ) : vol ? (
-          <Panel
-            title="Nearby tasks"
-            aside={<small>Task records · {time(info.updatedAt, true)}</small>}
-          >
-            {jobs.length ? (
-              jobs.map((j) => (
-                <div className="row" key={j.taskId}>
-                  <div>
-                    <strong>{j.title}</strong>
-                    <small>
-                      {j.assignedVolunteerId === s.userId
-                        ? 'Your assignment'
-                        : human(j.priorityLevel)}
-                    </small>
-                  </div>
-                  <Tag value={j.status} />
-                </div>
-              ))
-            ) : (
-              <Empty>No tasks in this area.</Empty>
-            )}
-          </Panel>
-        ) : (
+        ) : !admin && !vol && beds ? (
           <div id="shelters">
-            <Panel title="Local shelters" href={operator ? '/admin/shelters' : undefined}>
+            <Panel title="Local shelters">
               {beds.length ? (
                 beds.map((h) => (
                   <div className="row" key={h.shelterId}>
@@ -274,9 +237,10 @@ export default function Home() {
               )}
             </Panel>
           </div>
-        )}
+        ) : null}
         <Panel title="Area map">
-          <AreaMap map={map} reports={reports} volunteers={people} />
+          {map.feedback}
+          {map.data && <AreaMap map={map.data} reports={reports} volunteers={people} />}
         </Panel>
       </div>
       {demand && (
@@ -298,7 +262,7 @@ export default function Home() {
           )}
         </Panel>
       )}
-      {info.aiSummary && (
+      {info?.aiSummary && (
         <Panel
           title="Area summary"
           aside={
@@ -310,7 +274,7 @@ export default function Home() {
           <p>{info.aiSummary.text}</p>
         </Panel>
       )}
-      <div className="split">
+      {info && <div className="split">
         <Panel
           title="Temperature forecast"
           aside={
@@ -338,7 +302,7 @@ export default function Home() {
           {!info.weather.forecastNext24h.length && <Empty>Forecast unavailable.</Empty>}
         </Panel>
         <Gaps info={info} />
-      </div>
+      </div>}
     </div>
   );
 }

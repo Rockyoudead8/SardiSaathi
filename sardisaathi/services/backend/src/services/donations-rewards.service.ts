@@ -31,6 +31,7 @@ import {
 } from '../lib/auth.js';
 import type { BackendConfig } from '../lib/config.js';
 import { Errors } from '../lib/errors.js';
+import type { EvidenceStorage } from '../lib/s3.js';
 import {
   ConditionalCheckError,
   type DataStore,
@@ -44,6 +45,7 @@ interface StoredDonation extends StoreItem {
   donorId?: string;
   donorDisplayName?: string;
   donorContactOpsOnly?: string;
+  photoObjectKey?: string;
   areaId: string;
   collectionZone: string;
   handoverMethod: CreateDonationRequest['handoverMethod'];
@@ -83,6 +85,7 @@ export class DonationsRewardsService {
   constructor(
     private readonly store: DataStore,
     private readonly config: BackendConfig,
+    private readonly evidenceStorage?: EvidenceStorage,
   ) {}
 
   async createDonation(
@@ -144,6 +147,7 @@ export class DonationsRewardsService {
       donorId: auth.isAuthenticated ? auth.userId : undefined,
       donorDisplayName: req.donorDisplayName,
       donorContactOpsOnly: req.donorContactOpsOnly,
+      photoObjectKey: req.photoObjectKey,
       areaId: req.areaId,
       collectionZone: req.collectionZone,
       handoverMethod: req.handoverMethod,
@@ -202,7 +206,7 @@ export class DonationsRewardsService {
     auth: AuthContext,
     filters?: { areaId?: string; status?: DonationStatus },
   ): Promise<DonationOperationalView[]> {
-    requireRole(auth, ['ADMIN', 'NGO', 'SHELTER_OPERATOR']);
+    requireRole(auth, ['ADMIN', 'NGO']);
 
     const items = filters?.areaId
       ? await this.store.queryGsi<StoredDonation>(
@@ -217,7 +221,10 @@ export class DonationsRewardsService {
         });
 
     const filtered = filters?.status ? items.filter((d) => d.status === filters.status) : items;
-    return filtered.map((d) => toOperationalDonationView(d));
+    return Promise.all(filtered.map(async d => ({
+      ...toOperationalDonationView(d),
+      photoUrl: d.photoObjectKey ? await this.evidenceStorage?.createPresignedDownloadUrl(d.photoObjectKey) : undefined,
+    })));
   }
 
   async getDonation(
@@ -231,7 +238,7 @@ export class DonationsRewardsService {
     }
 
     const isOps =
-      auth.isAuthenticated && ['ADMIN', 'NGO', 'VOLUNTEER', 'SHELTER_OPERATOR'].includes(auth.role);
+      auth.isAuthenticated && ['ADMIN', 'NGO', 'VOLUNTEER'].includes(auth.role);
     if (isOps || (auth.isAuthenticated && item.donorId === auth.userId)) {
       return toOperationalDonationView(item);
     }
@@ -263,7 +270,7 @@ export class DonationsRewardsService {
     req: RecordHandoverRequest,
     auth: AuthContext,
   ): Promise<DonationOperationalView> {
-    requireRole(auth, ['VOLUNTEER', 'ADMIN', 'NGO', 'SHELTER_OPERATOR']);
+    requireRole(auth, ['VOLUNTEER', 'ADMIN', 'NGO']);
 
     const current = await this.store.get<StoredDonation>(`DONATION#${donationId}`, 'DETAILS');
     if (!current) {
@@ -275,15 +282,30 @@ export class DonationsRewardsService {
     assertDonationTransition(current.status, 'PENDING_VERIFICATION');
 
     const now = new Date().toISOString();
-    const updated = await this.store.update<StoredDonation>(`DONATION#${donationId}`, 'DETAILS', {
-      set: {
-        status: 'PENDING_VERIFICATION',
-        handoverRecordedBy: auth.userId,
-        handoverRecordedAt: now,
-        updatedAt: now,
-      },
+    const changes = {
+      status: 'PENDING_VERIFICATION' as const, handoverRecordedBy: auth.userId,
+      handoverRecordedAt: now, updatedAt: now,
+    };
+    const writes: TransactOperation[] = [{
+      op: 'UPDATE', pk: current.PK, sk: current.SK, set: changes,
       conditions: [{ type: 'EQUALS', attr: 'status', value: current.status }],
-    });
+    }];
+    if (auth.role === 'VOLUNTEER') {
+      const assigned = await this.store.queryGsi('GSI2', `VOLUNTEER#${auth.userId}#TASK`);
+      const task = assigned.find(row => row.donationId === donationId && row.status === 'IN_PROGRESS');
+      if (!task) throw Errors.forbidden('An active pickup assignment is required for this handover.');
+      writes.push({ op: 'CHECK', pk: task.PK, sk: task.SK, conditions: [
+        { type: 'EQUALS', attr: 'assignedVolunteerId', value: auth.userId },
+        { type: 'EQUALS', attr: 'status', value: 'IN_PROGRESS' },
+        { type: 'EQUALS', attr: 'donationId', value: donationId },
+      ] });
+    }
+    try {
+      await this.store.transactWrite(writes);
+    } catch (err) {
+      if (err instanceof ConditionalCheckError) throw Errors.conflict('The assignment or donation status changed.');
+      throw err;
+    }
 
     await recordAuditEvent(this.store, {
       actorId: auth.userId,
@@ -294,7 +316,7 @@ export class DonationsRewardsService {
       details: { receivedAtCollectionPoint: req.receivedAtCollectionPoint, note: req.note },
     });
 
-    return toOperationalDonationView(updated);
+    return toOperationalDonationView({ ...current, ...changes });
   }
 
   /**
@@ -306,7 +328,7 @@ export class DonationsRewardsService {
     req: VerifyDonationRequest,
     auth: AuthContext,
   ): Promise<VerifyDonationResponse> {
-    requireRole(auth, ['ADMIN', 'NGO', 'SHELTER_OPERATOR']);
+    requireRole(auth, ['ADMIN', 'NGO']);
 
     const verificationVersion = req.verificationVersion ?? 1;
     const idempotencyKey = buildDonationRewardIdempotencyKey(donationId, verificationVersion);
@@ -543,7 +565,7 @@ export class DonationsRewardsService {
   }
 
   async getRewardsBalance(auth: AuthContext): Promise<RewardsBalanceResponse> {
-    requireRole(auth, ['CITIZEN', 'VOLUNTEER', 'ADMIN', 'NGO', 'SHELTER_OPERATOR']);
+    requireRole(auth, ['CITIZEN', 'VOLUNTEER', 'ADMIN', 'NGO']);
 
     const account = await this.store.get<StoredRewardAccount>(
       `USER#${auth.userId}`,
@@ -569,7 +591,7 @@ export class DonationsRewardsService {
   }
 
   async getRewardsLedger(auth: AuthContext): Promise<RewardsLedgerResponse> {
-    requireRole(auth, ['CITIZEN', 'VOLUNTEER', 'ADMIN', 'NGO', 'SHELTER_OPERATOR']);
+    requireRole(auth, ['CITIZEN', 'VOLUNTEER', 'ADMIN', 'NGO']);
 
     const account = await this.store.get<StoredRewardAccount>(
       `USER#${auth.userId}`,

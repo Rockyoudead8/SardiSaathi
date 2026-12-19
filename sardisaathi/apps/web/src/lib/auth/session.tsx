@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import type { UserRole } from '@sardisaathi/shared-contracts';
+import { forgetConversation } from '../voice/session';
 
 export interface AreaOption {
   areaId: string;
@@ -36,7 +37,6 @@ const DEMO_USERS: Record<UserRole, { userId?: string; displayName: string }> = {
   PUBLIC: { displayName: 'Public Visitor' },
   CITIZEN: { userId: 'citizen-demo-1', displayName: 'Meera (Demo Citizen)' },
   VOLUNTEER: { userId: 'vol-demo-1', displayName: 'Aarav (Demo Volunteer)' },
-  SHELTER_OPERATOR: { userId: 'shelter-op-1', displayName: 'Shelter Operator (Demo)' },
   NGO: { userId: 'ngo-demo-1', displayName: 'Relief NGO Coordinator (Demo)' },
   ADMIN: { userId: 'admin-demo-1', displayName: 'Operations Admin (Demo)' },
 };
@@ -67,9 +67,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       apiMode: base ? 'api' : 'mock',
       isDemoAuthMode: demo,
       switchDemoSession(next) {
-        if (demo) setIdentity({ role: next, userId: DEMO_USERS[next].userId });
+        if (demo) {
+          if (role !== 'PUBLIC' && role !== next) forgetConversation();
+          setIdentity({ role: next, userId: DEMO_USERS[next].userId });
+        }
       },
       signOut() {
+        forgetConversation();
         setIdentity({ role: 'PUBLIC' });
       },
       async signIn(email, password) {

@@ -14,7 +14,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // Browser highlighters can inject attributes on <html> before hydration.
+    <html lang="en" suppressHydrationWarning>
       <body>
         <SessionProvider>
           <AppShell>{children}</AppShell>

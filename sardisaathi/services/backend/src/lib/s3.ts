@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { VoiceUploadUrlRequest, VoiceUploadUrlResponse } from '@sardisaathi/shared-contracts';
 import { Errors } from './errors.js';
@@ -7,6 +7,7 @@ import { Errors } from './errors.js';
 export interface EvidenceStorage {
   createPresignedUploadUrl(req: VoiceUploadUrlRequest): Promise<VoiceUploadUrlResponse>;
   createPresignedDownloadUrl(objectKey: string): Promise<string>;
+  hasTaskPhoto(objectKey: string): Promise<boolean>;
   putPrivateAudio(objectKey: string, audioBytes: Uint8Array, contentType: string): Promise<void>;
 }
 
@@ -24,6 +25,8 @@ const MAX_BYTES_BY_PURPOSE: Record<VoiceUploadUrlRequest['purpose'], number> = {
   VOICE_REPORT: 10 * 1024 * 1024,
   TASK_EVIDENCE: 5 * 1024 * 1024,
   DONATION_EVIDENCE: 5 * 1024 * 1024,
+  REPORT_PHOTO: 5 * 1024 * 1024,
+  DONATION_PHOTO: 5 * 1024 * 1024,
 };
 
 export function buildValidatedObjectKey(req: VoiceUploadUrlRequest): {
@@ -43,7 +46,9 @@ export function buildValidatedObjectKey(req: VoiceUploadUrlRequest): {
     throw Errors.validation(`${req.purpose} requires an image/* contentType`);
   }
 
-  const prefix = req.purpose === 'VOICE_REPORT' ? 'voice' : 'evidence';
+  const prefix = req.purpose === 'VOICE_REPORT' ? 'voice'
+    : req.purpose === 'REPORT_PHOTO' ? 'evidence/report'
+    : req.purpose === 'DONATION_PHOTO' ? 'evidence/donation' : 'evidence';
   const ext = CONTENT_TYPE_EXT[req.contentType];
   const datePart = new Date().toISOString().slice(0, 10);
   const id = crypto.randomUUID();
@@ -94,6 +99,23 @@ export class S3EvidenceStorage implements EvidenceStorage {
     return getSignedUrl(this.s3, command, { expiresIn: this.ttlSeconds });
   }
 
+  async hasTaskPhoto(objectKey: string): Promise<boolean> {
+    try {
+      const photo = await this.s3.send(new HeadObjectCommand({
+        Bucket: this.bucketName,
+        Key: objectKey,
+      }));
+      return Boolean(
+        photo.ContentType && ['image/jpeg', 'image/png', 'image/webp'].includes(photo.ContentType) &&
+        photo.ContentLength && photo.ContentLength <= MAX_BYTES_BY_PURPOSE.TASK_EVIDENCE,
+      );
+    } catch (error) {
+      if ((error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404)
+        return false;
+      throw error;
+    }
+  }
+
   async putPrivateAudio(
     objectKey: string,
     audioBytes: Uint8Array,
@@ -126,6 +148,10 @@ export class StubEvidenceStorage implements EvidenceStorage {
 
   async createPresignedDownloadUrl(objectKey: string): Promise<string> {
     return `https://local-s3-stub.invalid/${objectKey}?expiresIn=${this.ttlSeconds}`;
+  }
+
+  async hasTaskPhoto(_objectKey: string): Promise<boolean> {
+    return true;
   }
 
   async putPrivateAudio(): Promise<void> {
