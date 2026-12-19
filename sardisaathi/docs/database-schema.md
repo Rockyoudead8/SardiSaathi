@@ -30,7 +30,7 @@ Table: `SardiSaathi-${Stage}` (`PAY_PER_REQUEST`, PITR enabled, TTL attribute `t
 4. List shelters, demand, volunteers, and donations by area -> `GSI3` (`AREA#<areaId>#*`).
 5. Atomic task claim -> `UpdateItem` with `status = AVAILABLE` AND `attribute_not_exists(assignedVolunteerId)`.
 6. Atomic shelter reservation -> `TransactWriteItems` updating shelter occupancy (`verified = true`, `operatingStatus IN (OPEN, LIMITED)`, `availableBeds >= requested`) + inserting reservation (`attribute_not_exists(PK)`).
-7. Idempotent SardiPoints credit -> `TransactWriteItems` updating donation + inserting `IDEMPOTENCY#DONATION_VERIFIED#<id>#v<n>` (`attribute_not_exists(PK)`) + appending `REWARD#<ts>#<txId>` + `ADD currentBalance`.
+7. Idempotent Seva Points credit -> `TransactWriteItems` updating donation + inserting `IDEMPOTENCY#DONATION_VERIFIED#<id>#v<n>` (`attribute_not_exists(PK)`) + appending `REWARD#<ts>#<txId>` + `ADD currentBalance`.
 
 ## Local integration changes
 

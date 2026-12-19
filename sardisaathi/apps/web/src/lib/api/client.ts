@@ -358,6 +358,7 @@ export const apiClient = {
         occupiedBeds: occupied,
         availableBeds: body.capacityBeds - occupied,
         amenities: body.amenities ?? [],
+        publicPhone: body.publicPhone,
         inventory: [],
         updatedAt: now,
         isSyntheticDemo: true,
@@ -388,6 +389,7 @@ export const apiClient = {
       if (body.occupiedBeds !== undefined) s.occupiedBeds = body.occupiedBeds;
       if (body.operatingStatus !== undefined) s.operatingStatus = body.operatingStatus;
       if (body.verified !== undefined) s.verified = body.verified;
+      if (body.publicPhone !== undefined) s.publicPhone = body.publicPhone ?? undefined;
       s.availableBeds = Math.max(0, s.capacityBeds - s.occupiedBeds);
       s.updatedAt = new Date().toISOString();
       return { data: { ...s }, isMockMode: true };

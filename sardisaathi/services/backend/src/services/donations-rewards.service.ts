@@ -18,7 +18,7 @@ import {
 import { toOperationalDonationView, toPublicDonationView } from '../domain/privacy.js';
 import {
   buildDonationRewardIdempotencyKey,
-  calculateVerifiedSardiPoints,
+  calculateVerifiedSevaPoints,
   validateDonationItemsApproved,
 } from '../domain/rewards-policy.js';
 import { assertDonationTransition } from '../domain/state-machines.js';
@@ -111,7 +111,7 @@ export class DonationsRewardsService {
             status: existingDonation.status,
             pointsAwarded: 0,
             pointsNotice:
-              'Registration alone does not earn SardiPoints. Points are credited once after authorised receipt verification.',
+              'Registration alone does not earn Seva Points. Points are credited once after authorised receipt verification.',
             matchedDemandId: existingDonation.matchedDemandId,
             createdAt: existingDonation.createdAt,
           };
@@ -196,7 +196,7 @@ export class DonationsRewardsService {
       status: 'SUBMITTED',
       pointsAwarded: 0,
       pointsNotice:
-        'Registration alone does not earn SardiPoints. Points are credited once after authorised receipt verification.',
+        'Registration alone does not earn Seva Points. Points are credited once after authorised receipt verification.',
       matchedDemandId: req.matchedDemandId,
       createdAt: now,
     };
@@ -320,7 +320,7 @@ export class DonationsRewardsService {
   }
 
   /**
-   * Authorised donation verification & atomic idempotent SardiPoints crediting.
+   * Authorised donation verification & atomic idempotent Seva Points crediting.
    * Guarantees retries or concurrent verification requests cannot credit points twice.
    */
   async verifyDonation(
@@ -405,7 +405,7 @@ export class DonationsRewardsService {
     const pointsToCredit =
       req.decision === 'REJECTED'
         ? 0
-        : calculateVerifiedSardiPoints(req.verifiedItems, this.config);
+        : calculateVerifiedSevaPoints(req.verifiedItems, this.config);
 
     const now = new Date().toISOString();
     const shouldCreditAccount = Boolean(
@@ -585,7 +585,7 @@ export class DonationsRewardsService {
       lifetimeEarned: account?.lifetimeEarned ?? 0,
       pendingDonationsCount: pendingCount,
       policyNote:
-        'Prototype SardiPoints balance. Points are awarded only after authorised donation verification, are not cash, and have no monetary redemption value.',
+        'Prototype Seva Points balance. Points are awarded only after authorised donation verification, are not cash, and have no monetary redemption value.',
       updatedAt: account?.updatedAt ?? new Date().toISOString(),
     };
   }

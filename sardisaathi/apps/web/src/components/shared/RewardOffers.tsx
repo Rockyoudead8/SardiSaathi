@@ -1,36 +1,50 @@
 'use client';
 import Link from 'next/link';
-import { Award, Coffee, Gift } from 'lucide-react';
-import { relief } from '@/lib/api/relief';
-import { Panel, useData } from './Workspace';
+import { ArrowRight, Gift } from 'lucide-react';
+import type { RewardCatalogueItem } from '@sardisaathi/shared-contracts';
 
-export function RewardOffers() {
-  const { data, feedback } = useData((s) => relief(s).catalogue());
+const brands: Record<string, { name: string; theme: string }> = {
+  'demo-zomato': { name: 'Zomato', theme: 'meal' },
+  'demo-zepto': { name: 'Zepto', theme: 'grocery' },
+  'demo-itc': { name: 'ITC', theme: 'pantry' },
+};
+
+export function RewardsLink() {
   return (
-    <Panel title="What your points can get" aside={<span className="demo">Demo offers</span>}>
-      {feedback}
-      {data?.items.map((item) => {
-        const Icon = item.rewardId.includes('chai')
-          ? Coffee
-          : item.rewardId.includes('badge')
-            ? Award
-            : Gift;
+    <Link className="rewards-link" href="/citizen/rewards">
+      <Gift size={22} aria-hidden="true" />
+      <span><strong>Seva Points</strong><small>Check your balance, history and demo offers</small></span>
+      <ArrowRight size={19} aria-hidden="true" />
+    </Link>
+  );
+}
+
+export function RewardOffers({ items, balance }: { items: RewardCatalogueItem[]; balance?: number }) {
+  return (
+    <div className="reward-grid">
+      {items.map((item) => {
+        const brand = brands[item.rewardId];
         return (
-          <div className="offer" key={item.rewardId}>
-            <span className="task-icon">
-              <Icon size={24} aria-hidden="true" />
-            </span>
-            <div>
-              <b>{item.title.replace(' (Simulated Demo)', '')}</b>
-              <small>{item.pointsCost} SardiPoints</small>
+          <article className="reward-card" key={item.rewardId}>
+            <div className={`reward-banner ${brand?.theme ?? 'community'}`}>
+              <strong>{brand?.name ?? 'Community rewards'}</strong>
+              <span>Mock offer</span>
             </div>
-          </div>
+            <div className="stack reward-body">
+              <h3>{item.title.replace(' (Simulated Demo)', '')}</h3>
+              <p>{item.description}</p>
+              <b>{item.pointsCost} Seva Points</b>
+              {balance !== undefined && balance < item.pointsCost && (
+                <small>{item.pointsCost - balance} more points at the example price</small>
+              )}
+              <details>
+                <summary>Preview offer</summary>
+                <p>{item.disclaimer}</p>
+              </details>
+            </div>
+          </article>
         );
       })}
-      <small>Illustrative rewards. No commercial partners or redeemable coupons.</small>
-      <Link className="link" href="/citizen/rewards">
-        View points and history →
-      </Link>
-    </Panel>
+    </div>
   );
 }

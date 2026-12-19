@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import type {
   CreateIncidentRequest,
   IncidentNeedType,
@@ -14,16 +15,37 @@ import { assist } from '@/lib/voice/agent';
 import { usePhotoAttachment } from '@/components/shared/PhotoAttachment';
 
 export default function Report() {
-  const [result, save] = useState<ReceiptData>();
-  return result ? <Receipt result={result} reset={() => save(undefined)} /> : <Draft save={save} />;
+  return <Suspense fallback={<p>Loading report form…</p>}><ReportForm /></Suspense>;
 }
-function Draft({ save }: { save: (data: ReceiptData) => void }) {
+
+function ReportForm() {
+  const params = useSearchParams();
+  const { areaId } = useSession();
+  const shelterId = params.get('shelterId') ?? '';
+  const name = params.get('shelter')?.trim().slice(0, 160);
+  const party = Number(params.get('people'));
+  const booking = params.get('area') === areaId && /^[\w-]{1,64}$/.test(shelterId) && name
+    ? { shelterId, name, people: Number.isInteger(party) && party >= 1 && party <= 100 ? party : 1 }
+    : undefined;
+  const [result, save] = useState<ReceiptData>();
+  if (result) return (
+    <div className="stack">
+      {booking && <p className="notice">Booking request sent for coordinator review. No bed has been reserved.</p>}
+      <Receipt result={result} reset={() => save(undefined)} />
+    </div>
+  );
+  return <Draft key={params.toString()} save={save} booking={booking} />;
+}
+function Draft({ save, booking }: {
+  save: (data: ReceiptData) => void;
+  booking?: { shelterId: string; name: string; people: number };
+}) {
   const s = useSession(),
     { busy, run, feedback } = useSubmission();
-  const [description, describe] = useState(''),
+  const [description, describe] = useState(booking ? 'Requesting shelter accommodation.' : ''),
     [place, locate] = useState(''),
-    [count, number] = useState(''),
-    [types, choose] = useState<IncidentNeedType[]>([]),
+    [count, number] = useState(booking ? String(booking.people) : ''),
+    [types, choose] = useState<IncidentNeedType[]>(booking ? ['SHELTER'] : []),
     [flags, mark] = useState<VulnerabilitySignals>({}),
     [review, show] = useState(false),
     [landmark, pin] = useState('');
@@ -60,7 +82,9 @@ function Draft({ save }: { save: (data: ReceiptData) => void }) {
     idempotencyKey: requestKey,
     approximateLocation: place.trim(),
     exactLandmarkOpsOnly: landmark.trim() || undefined,
-    description: description.trim(),
+    description: booking
+      ? `Preferred shelter: ${booking.name} (${booking.shelterId}). ${description.trim()}`
+      : description.trim(),
     affectedCount: Number(count),
     needTypes: types,
     vulnerabilitySignals: { ...flags, suspectedMedicalEmergency: medical },
@@ -79,11 +103,15 @@ function Draft({ save }: { save: (data: ReceiptData) => void }) {
       {medical && 'This report will be flagged for human review when submitted.'}
     </div>
   );
+  const bookingNotice = booking && (
+    <p className="notice">Preferred shelter: <strong>{booking.name}</strong>. A coordinator will review your request. No bed is held or confirmed yet.</p>
+  );
   if (review)
     return (
-      <Panel title="Review report" aside={<small>2 of 2</small>}>
+      <Panel title={booking ? 'Review booking request' : 'Review report'} aside={<small>2 of 2</small>}>
         <div className="stack">
           {emergency}
+          {bookingNotice}
           <h3>
             {types.map(human).join(' · ')} · {count} {count === '1' ? 'person' : 'people'}
           </h3>
@@ -121,7 +149,7 @@ function Draft({ save }: { save: (data: ReceiptData) => void }) {
     );
   return (
     <div className="split">
-      <Panel title="Request help for yourself or someone else" aside={<small>1 of 2 · {area}</small>}>
+      <Panel title={booking ? 'Request a shelter booking' : 'Request help for yourself or someone else'} aside={<small>1 of 2 · {area}</small>}>
         <form
           className="stack"
           onSubmit={(e) => {
@@ -130,12 +158,13 @@ function Draft({ save }: { save: (data: ReceiptData) => void }) {
           }}
         >
           {emergency}
+          {bookingNotice}
           <label>
             What’s happening?
             <textarea
               required
               minLength={5}
-              maxLength={2000}
+              maxLength={booking ? 1700 : 2000}
               value={description}
               onChange={(e) => describe(e.target.value)}
               placeholder="Describe the situation without names or phone numbers."
@@ -182,6 +211,7 @@ function Draft({ save }: { save: (data: ReceiptData) => void }) {
                 <input
                   type="checkbox"
                   checked={types.includes(k)}
+                  disabled={!!booking && k === 'SHELTER'}
                   onChange={(e) =>
                     choose(e.target.checked ? [...types, k] : types.filter((x) => x !== k))
                   }
@@ -206,7 +236,7 @@ function Draft({ save }: { save: (data: ReceiptData) => void }) {
           {photo.picker}
           {photo.preview}
           <button className="primary" disabled={busy || !ready}>
-            Review report
+            {booking ? 'Review booking request' : 'Review report'}
           </button>
         </form>
       </Panel>

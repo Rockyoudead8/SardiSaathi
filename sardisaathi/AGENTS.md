@@ -9,7 +9,7 @@ Read `PROJECT_CONTEXT.md`, `DECISIONS.md`, `TASKS.md`, relevant `docs/`, and the
 ## 2. Preserve product direction
 
 - Product has three connected loops: **need** (report and triage), **contribution** (donate and earn verified points), and **fulfilment** (match and deliver assistance).
-- Citizen module includes reporting, shelter discovery, donation registration/tracking, SardiPoints, and a prototype rewards catalogue.
+- Citizen module includes reporting, shelter discovery, donation registration/tracking, Seva Points, and a prototype rewards catalogue.
 - Cold Wave Intelligence is the shared intelligence layer and the role-aware `/` home. Citizen, volunteer, and admin homes consume the same grounded intelligence APIs with different role-specific cards.
 - Shelter records, capacity, and inventory are managed within Admin/NGO operations. Do not build a separate full shelter-management product unless explicitly assigned; a lightweight operator prototype is acceptable.
 - Do not redesign architecture or change the stack without explaining why and getting approval.
@@ -35,7 +35,7 @@ Read `PROJECT_CONTEXT.md`, `DECISIONS.md`, `TASKS.md`, relevant `docs/`, and the
 - Do not implement a generic medicine donation flow or accept restricted/regulated items without a separately authorised process.
 - Match donations against verified demand where possible.
 - Donation status must distinguish submitted from physically received and verified.
-- Award SardiPoints only after an authorised verification event.
+- Award Seva Points only after an authorised verification event.
 - Use an append-only or auditable reward ledger with unique idempotency keys; prevent duplicate crediting.
 - Make point values configurable and label prototype values as illustrative.
 - Rewards/coupons shown in the hackathon demo must be clearly marked simulated unless genuinely redeemable.

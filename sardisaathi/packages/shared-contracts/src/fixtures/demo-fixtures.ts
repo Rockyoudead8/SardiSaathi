@@ -198,6 +198,17 @@ export const DEMO_DONATION_DEMAND_FIXTURE: DonationDemandItem[] = [
 ];
 
 export const DEMO_REWARDS_CATALOGUE_FIXTURE: RewardCatalogueItem[] = [
+  ...[
+    { rewardId: 'demo-zomato', title: 'Zomato meal voucher', description: 'Example: ₹100 off a meal order.', pointsCost: 200 },
+    { rewardId: 'demo-zepto', title: 'Zepto essentials voucher', description: 'Example: ₹75 off a grocery basket.', pointsCost: 150 },
+    { rewardId: 'demo-itc', title: 'ITC pantry essentials', description: 'Example: a pantry bundle of snacks and staples.', pointsCost: 350 },
+    { rewardId: 'demo-transit', title: 'Community transit pass', description: 'Example: travel credit for a donation drop-off.', pointsCost: 125 },
+  ].map((offer): RewardCatalogueItem => ({
+    ...offer,
+    demoOnly: true,
+    redeemable: false,
+    disclaimer: 'Concept offer only. No brand affiliation, real coupon or redemption.',
+  })),
   {
     rewardId: 'demo-winter-kit', title: 'Winter Kit Store Credit (Simulated Demo)',
     description: 'A sample offer for a wool cap and gloves.', pointsCost: 300,

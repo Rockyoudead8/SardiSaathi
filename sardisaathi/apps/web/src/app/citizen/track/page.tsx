@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { DonationPublicView, PublicIncidentView } from '@sardisaathi/shared-contracts';
 import { Panel, field, Input } from '@/components/shared/Workspace';
 import { TrackingUpdate } from '@/components/shared/TrackingUpdate';
+import { RewardsLink } from '@/components/shared/RewardOffers';
 import { useSubmission } from '@/components/shared/Submission';
 import { useSession } from '@/lib/auth/session';
 import { relief } from '@/lib/api/relief';
@@ -61,13 +62,16 @@ export default function Track() {
           {feedback}
         </form>
       </Panel>
-      <Panel title="Latest update">
-        {!data ? (
-          <p>Enter both values from your receipt. Keep your tracking token private.</p>
-        ) : (
-          <TrackingUpdate record={data} />
-        )}
-      </Panel>
+      <div className="stack">
+        <RewardsLink />
+        <Panel title="Latest update">
+          {!data ? (
+            <p>Enter both values from your receipt. Keep your tracking token private.</p>
+          ) : (
+            <TrackingUpdate record={data} />
+          )}
+        </Panel>
+      </div>
     </div>
   );
 }

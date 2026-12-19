@@ -59,10 +59,10 @@ const CONDITION_MULTIPLIER: Record<ItemCondition, number> = {
 };
 
 /**
- * Deterministic prototype SardiPoints calculation based only on verified received quantities.
+ * Deterministic prototype Seva Points calculation based only on verified received quantities.
  * Registration alone earns 0 points. Points are not cash.
  */
-export function calculateVerifiedSardiPoints(
+export function calculateVerifiedSevaPoints(
   verifiedItems: Array<{
     category: ApprovedDonationCategory;
     receivedQuantity: number;

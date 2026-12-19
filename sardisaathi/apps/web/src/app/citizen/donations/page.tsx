@@ -6,7 +6,7 @@ import { Receipt, useSubmission, type ReceiptData } from '@/components/shared/Su
 import { apiClient } from '@/lib/api/client';
 import { relief } from '@/lib/api/relief';
 import { usePhotoAttachment } from '@/components/shared/PhotoAttachment';
-import { RewardOffers } from '@/components/shared/RewardOffers';
+import { RewardsLink } from '@/components/shared/RewardOffers';
 
 const categories = {
   BLANKETS: /blanket|kambal|कंबल|कम्बल/i,
@@ -19,7 +19,12 @@ const categories = {
 type Category = keyof typeof categories;
 export default function Donate() {
   const [result, save] = useState<ReceiptData>();
-  return result ? <Receipt result={result} reset={() => save(undefined)} /> : <Gift save={save} />;
+  return (
+    <div className="stack">
+      <RewardsLink />
+      {result ? <Receipt result={result} reset={() => save(undefined)} /> : <Gift save={save} />}
+    </div>
+  );
 }
 function Gift({ save }: { save: (result: ReceiptData) => void }) {
   const { s, data, feedback } = useData(async (s) =>
@@ -66,8 +71,8 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
   const notice = (
     <p className="notice">
       {s.isAuthenticated
-        ? 'SardiPoints are credited only after authorised receipt verification.'
-        : 'Anonymous donations earn no points. Sign in before registering to earn SardiPoints.'}
+        ? 'Seva Points are credited only after authorised receipt verification.'
+        : 'Anonymous donations earn no points. Sign in before registering to earn Seva Points.'}
     </p>
   );
   if (review)
@@ -119,7 +124,6 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
         ))}
         {data && !data.length && <Empty>No open requests in this area. You can still offer supplies below.</Empty>}
       </Panel>
-      <div className="split">
       <Panel title="Your offer">
         <form
           className="stack"
@@ -211,10 +215,6 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
           </button>
         </form>
       </Panel>
-      <div className="stack">
-        <RewardOffers />
-      </div>
-      </div>
     </div>
   );
 }

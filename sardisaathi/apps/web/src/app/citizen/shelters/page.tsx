@@ -1,122 +1,161 @@
 'use client';
-import { shelterHelp } from '@/lib/shelter-help';
-import { useState } from 'react';
+
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Panel, time, Tag, useData, Empty } from '@/components/shared/Workspace';
+import { BedDouble, LocateFixed, MapPin, Phone } from 'lucide-react';
+import { AreaMap } from '@/components/shared/AreaMap';
+import { Empty, Panel, Tag, shelters, time, useData } from '@/components/shared/Workspace';
 import { apiClient } from '@/lib/api/client';
+import { shelterHelp } from '@/lib/shelter-help';
+
+type Location = { lat: number; lng: number };
+
+function distanceKm(from: Location, to: Location) {
+  const radians = Math.PI / 180;
+  const arc = Math.sin((to.lat - from.lat) * radians / 2) ** 2
+    + Math.cos(from.lat * radians) * Math.cos(to.lat * radians)
+    * Math.sin((to.lng - from.lng) * radians / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(Math.min(1, arc)));
+}
 
 export default function Shelters() {
-  const [beds, set] = useState('1'),
-    [search, filter] = useState(''),
-    [coords, locate] = useState<{ lat: number; lng: number }>(),
-    [error, fail] = useState('');
-  const { data, feedback } = useData(
-    async (s) => (await apiClient.listShelters(s, { areaId: s.areaId })).data.shelters,
-    true,
-  );
-  const distance = (lat: number, lng: number) => {
-    if (!coords) return 0;
-    const rad = Math.PI / 180;
-    return (
-      12742 *
-      Math.asin(
-        Math.sqrt(
-          Math.sin(((lat - coords.lat) * rad) / 2) ** 2 +
-            Math.cos(lat * rad) *
-              Math.cos(coords.lat * rad) *
-              Math.sin(((lng - coords.lng) * rad) / 2) ** 2,
-        ),
-      )
-    );
-  };
-  const matches = data
-    ?.filter(
-      (h) =>
-        h.verified &&
-        ['OPEN', 'LIMITED'].includes(h.operatingStatus) &&
-        h.availableBeds >= Math.max(1, Number(beds)) &&
-        [h.name, h.approximateAddress, ...h.amenities]
-          .join(' ')
-          .toLowerCase()
-          .includes(search.trim().toLowerCase()),
-    )
-    .sort((a, b) => distance(a.lat, a.lng) - distance(b.lat, b.lng));
+  const [people, setPeople] = useState('1');
+  const [search, setSearch] = useState('');
+  const [onlyFits, setOnlyFits] = useState(false);
+  const [location, setLocation] = useState<Location>();
+  const [locationMessage, setLocationMessage] = useState('');
+  const [locating, setLocating] = useState(false);
+  const { s, data, feedback, reload } = useData(shelters, true);
+  const { data: riskMap, feedback: mapFeedback } = useData(async (s) => (await apiClient.getRiskMap(s)).data);
+  const count = Math.min(100, Math.max(1, Math.floor(Number(people) || 1)));
+
+  const matches = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return data?.filter((shelter) =>
+      shelter.verified && shelter.operatingStatus !== 'CLOSED'
+      && (!onlyFits || (shelter.operatingStatus !== 'FULL' && shelter.availableBeds >= count))
+      && [shelter.name, shelter.approximateAddress, ...shelter.amenities].join(' ').toLowerCase().includes(query),
+    ).map((shelter) => ({
+      shelter,
+      distance: location ? distanceKm(location, shelter) : undefined,
+    })).sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0));
+  }, [data, search, onlyFits, count, location]);
+
+  const map = useMemo(() => {
+    if (!riskMap || !matches) return;
+    return {
+      ...riskMap,
+      activeVolunteers: undefined,
+      helpNeeded: undefined,
+      publicShelters: matches.map(({ shelter }) => ({
+        name: shelter.name,
+        lat: shelter.lat,
+        lng: shelter.lng,
+        availableBeds: shelter.operatingStatus === 'FULL' ? 0 : shelter.availableBeds,
+      })),
+    };
+  }, [riskMap, matches]);
+
+  function locate() {
+    if (!navigator.geolocation) {
+      setLocationMessage('Location is unavailable. You can still search this area or use the map.');
+      return;
+    }
+    setLocating(true);
+    setLocationMessage('');
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      setLocation({ lat: coords.latitude, lng: coords.longitude });
+      setLocationMessage('Sorted by straight-line distance in the selected area.');
+      setLocating(false);
+    }, () => {
+      setLocationMessage('Couldn’t get your location. Check your browser permissions or search the selected area.');
+      setLocating(false);
+    }, { timeout: 8000 });
+  }
+
   return (
-    <div className="split">
-      <Panel title="Verified shelters">
-        <div className="fields">
-          <label>
-            Minimum beds
-            <input type="number" min="1" value={beds} onChange={(e) => set(e.target.value)} />
-          </label>
-          <label>
-            Name, area or amenity
-            <input type="search" value={search} onChange={(e) => filter(e.target.value)} />
-          </label>
-          <button
-            className="quiet"
-            onClick={() => {
-              if (!navigator.geolocation) {
-                fail('Location unavailable. Use the area selector.');
-                return;
-              }
-              navigator.geolocation.getCurrentPosition(
-                (p) => {
-                  locate({ lat: p.coords.latitude, lng: p.coords.longitude });
-                  fail('');
-                },
-                () => fail('Location unavailable. Use the area selector.'),
-                { timeout: 8000 },
-              );
-            }}
-          >
-            Nearest first
-          </button>
-        </div>
-        {error && <p role="alert">{error}</p>}
-        {feedback}
-        {matches?.map((h) => (
-          <article key={h.shelterId} className="task stack">
-            <div className="between">
-              <h3>{h.name}</h3>
-              <Tag value={h.operatingStatus} />
-            </div>
-            <p>
-              {h.approximateAddress}{' '}
-              {coords && `· ${distance(h.lat, h.lng).toFixed(1)} km away (approx.)`}
-            </p>
-            <div className="between">
-              <b>{h.availableBeds} beds available</b>
-              <a
-                className="link"
-                target="_blank"
-                rel="noreferrer"
-                href={`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}`}
-              >
-                Directions ↗
-              </a>
-            </div>
-            <small>
-              {h.amenities.join(' · ')} {h.isSyntheticDemo ? 'Demo · ' : ''}Shelter records ·{' '}
-              {time(h.updatedAt)}
-            </small>
-          </article>
-        ))}
-        {matches && !matches.length && (
-          <div className="stack">
-            <Empty>No open shelters match. Choose another area above or request help here.</Empty>
-            <div className="line">
-              {(search || beds !== '1') && <button className="quiet" onClick={() => { set('1'); filter(''); }}>Clear filters</button>}
-               <Link className="quiet" href={shelterHelp.href}>{shelterHelp.label}</Link>
-            </div>
+    <div className="stack">
+      <div className="notice">
+        <strong>Need somewhere warm?</strong> Check nearby shelters or send a booking request for coordinator review.
+        Availability can change; a request doesn’t hold a bed. In immediate danger? <a className="link" href="tel:112">Call 112</a>.
+      </div>
+      <div className="split shelter-discovery">
+        <Panel title="Verified shelters">
+          <div className="fields">
+            <label>
+              Search by name, neighbourhood or amenity
+              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+            </label>
+            <label>
+              People needing beds
+              <input type="number" min={1} max={100} value={people} onChange={(event) => setPeople(event.target.value)} />
+            </label>
           </div>
-        )}
-      </Panel>
-      <div className="stack">
-        <p className="notice">
-          Availability can change. These results are recommendations, not reservations. Your
-          location stays on this device for sorting.
-        </p>
+          <div className="line">
+            <button className="quiet" disabled={locating} onClick={locate}>
+              <LocateFixed size={17} aria-hidden="true" /> {locating ? 'Finding location…' : 'Use my location'}
+            </button>
+            <button className="quiet" onClick={() => void reload()}>Refresh beds</button>
+            <label className="line">
+              <input type="checkbox" checked={onlyFits} onChange={(event) => setOnlyFits(event.target.checked)} />
+              Only show shelters that fit my group
+            </label>
+          </div>
+          <small>Your location stays on this device for sorting.</small>
+          {locationMessage && <p role="status">{locationMessage}</p>}
+          {feedback}
+          {matches && <small>{matches.length} matching {matches.length === 1 ? 'shelter' : 'shelters'}</small>}
+          {matches?.map(({ shelter: h, distance }) => {
+            const available = h.operatingStatus === 'FULL' ? 0 : h.availableBeds;
+            const demo = s.isDemoAuthMode || h.isSyntheticDemo;
+            return (
+              <article key={h.shelterId} className="task stack">
+                <div className="between"><h3>{h.name}</h3><Tag value={h.operatingStatus} /></div>
+                <p><MapPin size={16} aria-hidden="true" className="inline" /> {h.approximateAddress}
+                  {distance !== undefined && ` · ${distance.toFixed(1)} km away (approx.)`}
+                </p>
+                <p className="line"><BedDouble size={19} aria-hidden="true" />
+                  <strong>{available} of {h.capacityBeds} beds available</strong>
+                  {available > 0 && available < count && <small>Fewer beds than your group needs</small>}
+                </p>
+                {h.amenities.length > 0 && <p>{h.amenities.join(' · ')}</p>}
+                <small>{demo && 'Demo shelter · '}Shelter record updated {time(h.updatedAt)}</small>
+                <div className="line">
+                  <Link className="primary" href={{
+                    pathname: shelterHelp.href,
+                    query: { shelterId: h.shelterId, shelter: h.name, area: h.areaId, people: count },
+                  }}>Request booking</Link>
+                  {demo ? (
+                    <details>
+                      <summary>Call now (demo)</summary>
+                      <p>Sample call preview. No call is placed for this demo shelter.</p>
+                    </details>
+                  ) : h.publicPhone ? (
+                    <a className="quiet" href={`tel:${h.publicPhone}`}><Phone size={16} aria-hidden="true" /> Call now</a>
+                  ) : <small>No public number listed</small>}
+                  {!demo && (
+                    <a className="link" target="_blank" rel="noreferrer"
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}`}>Directions ↗</a>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+          {matches?.length === 0 && (
+            <Empty>No shelters match. Try different filters, choose another area, or request help.</Empty>
+          )}
+        </Panel>
+        <div className="stack">
+          <Panel title="Shelter map">
+            {mapFeedback}
+            {map && <AreaMap map={map} fitShelters />}
+            <small>Map pins show verified shelters matching your filters.</small>
+          </Panel>
+          <Panel title="Can’t find a suitable shelter?">
+            <p>Tell a coordinator where you are and how many people need a bed.</p>
+            <Link className="quiet" href={shelterHelp.href}>{shelterHelp.label}</Link>
+          </Panel>
+        </div>
       </div>
     </div>
   );

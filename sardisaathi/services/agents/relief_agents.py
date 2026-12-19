@@ -98,7 +98,7 @@ def build_agent(model, request, area_id: str, volunteer: bool = False):
 
     @tool
     def points() -> str:
-        """Read the current signed-in account's SardiPoints balance."""
+        """Read the current signed-in account's Seva Points balance."""
         balance = request("/rewards/balance")
         return json.dumps({k: balance[k] for k in ("currentBalance", "updatedAt")})
 

@@ -62,6 +62,8 @@ Incident creation accepts an optional UUID `idempotencyKey`. The first request a
 | PATCH | `/shelters/{id}/inventory` | Absolute set or conditional delta (prevents negative stock) | `ADMIN`, `NGO` |
 | POST | `/shelters/{id}/reservations` | Atomic `TransactWrite` bed reservation | `ADMIN`, `NGO`, `VOLUNTEER` |
 
+Shelter records may include an optional `publicPhone`, intended only for a publicly listed shelter number. Admin/NGO can set it on create or update; `null` on update clears it. Citizen booking requests use the incident workflow with a preferred shelter and do not change occupancy.
+
 ## 4. Volunteers & Tasks
 
 | Method | Path | Purpose | Access |
@@ -75,7 +77,7 @@ Incident creation accepts an optional UUID `idempotencyKey`. The first request a
 | PATCH | `/tasks/{id}/status` | Progress update (`IN_PROGRESS`, `REASSIGNMENT_REQUESTED`, `CANCELLED`). Admin/NGO can also approve standalone evidence with `COMPLETED` | Assigned `VOLUNTEER` / `ADMIN` / `NGO` |
 | POST | `/tasks/{id}/complete` | Submit private `evidence/*` key; transitions incident to `RESOLUTION_PENDING_VERIFICATION` | Assigned `VOLUNTEER` |
 
-## 5. Donations & SardiPoints
+## 5. Donations & Seva Points
 
 | Method | Path | Purpose | Access |
 |---|---|---|---|
@@ -84,8 +86,8 @@ Incident creation accepts an optional UUID `idempotencyKey`. The first request a
 | GET | `/donations/demand?areaId=...` | Verified local shortages | Public-safe |
 | GET | `/donations/{id}` | Track donation (`X-Tracking-Token`, owner, or ops role) | Token / Donor / Ops |
 | POST | `/donations/{id}/handover` | Record handover (`PENDING_VERIFICATION`) | `VOLUNTEER`, `ADMIN`, `NGO` |
-| POST | `/donations/{id}/verify` | Verify actual receipt & atomically/idempotently credit SardiPoints once | `ADMIN`, `NGO` |
-| GET | `/rewards/balance` | Authenticated user's SardiPoints balance | Authenticated |
+| POST | `/donations/{id}/verify` | Verify actual receipt & atomically/idempotently credit Seva Points once | `ADMIN`, `NGO` |
+| GET | `/rewards/balance` | Authenticated user's Seva Points balance | Authenticated |
 | GET | `/rewards/ledger` | Append-only reward transactions | Authenticated |
 | GET | `/rewards/catalogue` | Simulated demo rewards (`demoOnly: true`, `redeemable: false`) | Public |
 

@@ -92,7 +92,7 @@ try {
     await page.locator('[name=quantity0]').first().fill('2');
     await page.locator('input[type=checkbox]').first().check();
     await click('Submit verification');
-    await see('120 prototype SardiPoints');
+    await see('120 prototype Seva Points');
     await nav('Shelters');
     await see('Inventory');
     await page.locator('[name=delta]').first().fill('3');

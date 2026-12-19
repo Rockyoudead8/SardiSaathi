@@ -4,7 +4,7 @@ import { buildSheltersHandler } from '../src/handlers/shelters.js';
 import { buildVolunteersTasksHandler } from '../src/handlers/volunteers-tasks.js';
 import { createTestContext, makeApiEvent } from './helpers.js';
 
-describe('Concurrency, conditional writes, and idempotent SardiPoints', () => {
+describe('Concurrency, conditional writes, and idempotent Seva Points', () => {
   it('allows only one volunteer to claim an available task and requires explicit confirmation', async () => {
     const { runtime } = createTestContext();
     const handler = buildVolunteersTasksHandler(runtime);
@@ -144,7 +144,7 @@ describe('Concurrency, conditional writes, and idempotent SardiPoints', () => {
     expect(badDecrement.statusCode).toBe(409);
   });
 
-  it('rejects medicines, awards 0 points on registration, and credits SardiPoints once on retried verification', async () => {
+  it('rejects medicines, awards 0 points on registration, and credits Seva Points once on retried verification', async () => {
     const { runtime } = createTestContext();
     const handler = buildDonationsRewardsHandler(runtime);
 

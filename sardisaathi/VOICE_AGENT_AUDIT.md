@@ -37,7 +37,7 @@
 | Nearby volunteer summary | missing | Public risk map already supplies anonymous activity; no voice read. Reuse only approved aggregate semantics; raw `GET /volunteers/nearby` is Admin/NGO-only. An available responder count or ETA is **blocked by API/data**. |
 | Donation guidance and registration | implemented | Reads verified outstanding demand; reviews one approved item, quantity, condition, pickup/drop-off and area. `POST /donations` registers an offer, not receipt or points. |
 | My reports/donations and status | partially implemented | `trackingSelection` + `relief.track` fetch real status for matching in-memory receipts; otherwise routes to secure tracking. No spoken account-wide list. |
-| SardiPoints and rewards | partially implemented | Authenticated balance and verification rule work; no ledger or catalogue read tool. Existing `/rewards/ledger` and `/rewards/catalogue` distinguish account entries from simulated offers. |
+| Seva Points and rewards | partially implemented | Authenticated balance and verification rule work; no ledger or catalogue read tool. Existing `/rewards/ledger` and `/rewards/catalogue` distinguish account entries from simulated offers. |
 
 | Volunteer capability | Status | Evidence and boundary |
 |---|---|---|

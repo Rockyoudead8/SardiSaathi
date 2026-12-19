@@ -6,14 +6,21 @@ import type {
   VolunteerProfile,
 } from '@sardisaathi/shared-contracts';
 import { closed, time } from './Workspace';
+
+type AreaMapData = Omit<IntelligenceRiskMapResponse, 'publicShelters'> & {
+  publicShelters: Array<Pick<IntelligenceRiskMapResponse['publicShelters'][number], 'name' | 'lat' | 'lng' | 'availableBeds'>>;
+};
+
 export function AreaMap({
   map,
   reports,
   volunteers,
+  fitShelters = false,
 }: {
-  map: IntelligenceRiskMapResponse;
+  map: AreaMapData;
   reports?: OperationalIncidentView[];
   volunteers?: VolunteerProfile[];
+  fitShelters?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null),
     [offline, setOffline] = useState(false);
@@ -100,8 +107,8 @@ export function AreaMap({
         activity?.cells.forEach(cell => marker(layer, cell.lat, cell.lng,
           map.helpNeeded ? '#aa4125' : '#355de4',
           `${cell.count} ${noun}${cell.count === 1 ? '' : 's'} in this neighbourhood (approx.)`, cell.count));
-        if (activity?.cells.length) {
-          const bounds = L.latLngBounds(activity.cells.map(cell => [cell.lat, cell.lng]));
+        if (activity?.cells.length || (fitShelters && map.publicShelters.length)) {
+          const bounds = L.latLngBounds((activity?.cells ?? []).map(cell => [cell.lat, cell.lng]));
           map.publicShelters.forEach(p => bounds.extend([p.lat, p.lng]));
           view.fitBounds(bounds, { padding: [28, 28], maxZoom: 15 });
         }
@@ -113,7 +120,7 @@ export function AreaMap({
       disposed = true;
       clean();
     };
-  }, [zone, map, reports, volunteers, activity, layer, noun]);
+  }, [zone, map, reports, volunteers, activity, layer, noun, fitShelters]);
   return (
     <>
       <div ref={box} className="map" aria-label="Area map" />

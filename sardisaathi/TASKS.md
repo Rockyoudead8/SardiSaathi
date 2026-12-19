@@ -1,5 +1,11 @@
 # SardiSaathi implementation status
 
+## Citizen demo updates
+
+- [x] Link Seva Points from Donations and Tracking, show the account balance and activity, and label brand offer concepts as non-redeemable.
+- [x] Show a filtered shelter map and bed counts, add public shelter calling, and route booking requests through coordinator review.
+- [x] Add a top-bar profile prototype with page-local sample mobile and Aadhaar fields.
+
 ## Native Gemini evaluation — 20 December 2026
 
 - [x] Keep demo role and selected area across reloads in the same tab. Verified Volunteer reload and sign-out in Chrome.

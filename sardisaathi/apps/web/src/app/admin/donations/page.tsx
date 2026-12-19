@@ -144,7 +144,7 @@ export default function Donations() {
               ) : (
                 <div className="notice">
                   {d.verifiedQuantityTotal ?? 0} accepted · {d.pointsCredited ?? 0} prototype
-                  SardiPoints · {d.rewardTransactionId ?? 'No credit transaction'}{' '}
+                  Seva Points · {d.rewardTransactionId ?? 'No credit transaction'}{' '}
                   {d.verifiedBy && ' · Reviewed by ' + d.verifiedBy}
                 </div>
               )}

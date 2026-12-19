@@ -14,6 +14,7 @@ import {
   ChevronDown,
   RefreshCw,
   LogOut,
+  CircleUserRound,
   X,
 } from 'lucide-react';
 import { AREA_OPTIONS, useSession } from '@/lib/auth/session';
@@ -50,13 +51,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     [rev, refresh] = useState(0);
   const ops = r === 'ADMIN' || r === 'NGO';
   const page = path.split('/')[2] || '';
-  const title = path.startsWith('/citizen')
+  const title = path === '/profile' ? 'My profile' : path.startsWith('/citizen')
     ? ({
         report: 'Request help',
         shelters: 'Find shelter',
         donations: 'Donate supplies',
         track: 'Track a report or donation',
-        rewards: 'SardiPoints',
+        rewards: 'Seva Points',
       }[page] ?? 'Citizen services')
     : path.startsWith('/volunteer')
       ? 'Volunteer workspace'
@@ -96,6 +97,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           )}
           <div className="account">
+            <Link className="quiet profile-button" href="/profile" aria-label="My profile" title="My profile"
+              aria-current={path === '/profile' ? 'page' : undefined}>
+              <CircleUserRound size={19} aria-hidden="true" />
+            </Link>
             {s.isDemoAuthMode ? (
               <>
                 <span className="demo">Demo data</span>

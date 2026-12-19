@@ -46,7 +46,7 @@ export function TrackingUpdate({ record }: { record: TrackingRecord }) {
         {verified != null && <p>Verified as received: {verified} of {offered}.
           {verified < offered && ` Receipt of the remaining ${offered - verified} has not been confirmed.`}</p>}
         <p>{record.collectionZone} · {human(record.handoverMethod)}</p>
-        <small>{record.pointsCredited ?? 0} SardiPoints credited</small>
+        <small>{record.pointsCredited ?? 0} Seva Points credited</small>
       </>}
     </div>
   );

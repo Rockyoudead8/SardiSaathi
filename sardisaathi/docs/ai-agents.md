@@ -43,7 +43,7 @@ Start the app separately with `npm run dev` from `sardisaathi`. To check without
 ## Guardrails
 
 - Agents never invent shelter capacity, donation demand, reward balances, coupon validity, weather, alerts, risk scores, or task status.
-- Citizen agent cannot verify donations, credit SardiPoints, or mark incidents `RESOLVED`.
+- Citizen agent cannot verify donations, credit Seva Points, or mark incidents `RESOLVED`.
 - Volunteer agent requires authenticated volunteer identity and explicit task acceptance (`explicitConfirmation: true`).
 - Potential medical emergencies trigger immediate human escalation (`medicalEscalationRequired: true`).
 - Demo coupons are explicitly labelled `demoOnly: true` / simulated; no brand partnerships claimed.

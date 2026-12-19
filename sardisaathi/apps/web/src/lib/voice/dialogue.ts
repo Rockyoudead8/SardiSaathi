@@ -1390,7 +1390,7 @@ export class Dialogue {
       const b = await apiClient.balance(s);
       return {
         say: this.say(
-          `You have ${b} SardiPoints. Only verified donations earn points.`,
+          `You have ${b} Seva Points. Only verified donations earn points.`,
           `आपके पास ${b} सर्दी पॉइंट हैं। केवल सत्यापित दान पर अंक मिलते हैं।`,
         ),
         link: '/citizen/rewards',
