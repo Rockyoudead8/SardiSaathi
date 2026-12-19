@@ -79,15 +79,14 @@ export function buildVolunteersTasksHandler(runtime: BackendRuntime) {
       }
 
       if (method === 'PUT' && route.includes('/volunteers/profile')) {
-        const body = parseJsonBody(event, upsertProfileSchema);
+        const body = parseJsonBody(event, z.union([upsertProfileSchema, z.object({ available: z.boolean() }).strict()]));
+        if (!('areaId' in body)) return jsonResponse(200, await runtime.volunteersTasks.setAvailability(auth, body.available));
         return jsonResponse(200, await runtime.volunteersTasks.upsertVolunteerProfile(body, auth));
       }
 
       if (method === 'GET' && route.includes('/tasks/nearby')) {
         const areaId = event.queryStringParameters?.areaId;
-        return jsonResponse(200, {
-          items: await runtime.volunteersTasks.listNearbyTasks(auth, areaId),
-        });
+        return jsonResponse(200, await runtime.volunteersTasks.taskBoard(auth, areaId));
       }
 
       if (method === 'POST' && route.endsWith('/tasks')) {

@@ -2,7 +2,6 @@ export type UserRole =
   | 'PUBLIC'
   | 'CITIZEN'
   | 'VOLUNTEER'
-  | 'SHELTER_OPERATOR'
   | 'NGO'
   | 'ADMIN';
 

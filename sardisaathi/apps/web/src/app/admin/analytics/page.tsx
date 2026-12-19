@@ -28,22 +28,22 @@ function Bars({ rows }: { rows: [string, number][] }) {
 }
 export default function Analytics() {
   const { data, feedback } = useData(async (s) => {
-    const [info, reports, gifts] = await Promise.all([
-      api.getIntelligenceOverview(s, true),
-      queue(s),
-      donations(s),
-    ]);
-    return { info: info.data, reports, gifts };
+    const [reports, gifts] = await Promise.all([queue(s), donations(s)]);
+    return { reports, gifts };
   });
+  const intelligence = useData(async (s) => (await api.getIntelligenceOverview(s, true)).data);
   if (!data) return feedback;
-  const { info, reports, gifts } = data,
-    i = info.incidentSummary;
+  const { reports, gifts } = data;
+  const info = intelligence.data;
   return (
     <div className="stack">
       {feedback}
+      {intelligence.feedback}
+      {info && (
       <small>
         Area records · {time(info.updatedAt)} · Charts use the most recent 100 reports and donations
       </small>
+      )}
       <div className="two">
         <Panel title="Open reports by priority">
           <Bars
@@ -56,7 +56,7 @@ export default function Analytics() {
         <Panel title="Reports over seven days">
           <Bars
             rows={Array.from({ length: 7 }, (_, j) => {
-              const day = new Date(Date.parse(info.updatedAt) - (6 - j) * 86400000);
+               const day = new Date((info ? Date.parse(info.updatedAt) : Date.now()) - (6 - j) * 86400000);
               const key = (d: Date) =>
                 d.toLocaleDateString('en-IN', {
                   timeZone: 'Asia/Kolkata',
@@ -70,11 +70,11 @@ export default function Analytics() {
             })}
           />
         </Panel>
-        <Panel title="Operations">
+        {info && <Panel title="Operations">
           <Bars
             rows={[
-              ['Verified active', i.verifiedActive],
-              ['Resolved in 24h', i.resolvedLast24h],
+              ['Verified active', info.incidentSummary.verifiedActive],
+              ['Resolved in 24h', info.incidentSummary.resolvedLast24h],
               ['Stale shelter inventory', info.shelterSummary.staleInventoryShelters],
               ['Donations rewarded', gifts.filter((d) => d.status === 'REWARDED').length],
             ]}
@@ -82,10 +82,10 @@ export default function Analytics() {
           <p className="notice">
             {gifts.reduce((n, d) => n + (d.pointsCredited ?? 0), 0)} prototype SardiPoints credited
           </p>
-        </Panel>
-        <Gaps info={info} />
+        </Panel>}
+        {info && <Gaps info={info} />}
       </div>
-      {info.aiSummary && (
+      {info?.aiSummary && (
         <Panel
           title="Situation summary"
           aside={

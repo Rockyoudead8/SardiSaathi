@@ -12,7 +12,7 @@ export const locale = (language: Language) => (language === 'en' ? 'en-IN' : 'hi
 export async function upload(
   s: SessionState,
   file: Blob,
-  purpose: 'VOICE_REPORT' | 'TASK_EVIDENCE',
+  purpose: VoiceUploadUrlRequest['purpose'],
   signal?: AbortSignal,
 ) {
   const audio = purpose === 'VOICE_REPORT';
@@ -47,8 +47,10 @@ export async function upload(
     { method: 'POST', body: JSON.stringify(body) },
   );
   const url = new URL(ticket.uploadUrl);
+  const localPhoto = s.isDemoAuthMode && url.origin === process.env.NEXT_PUBLIC_API_BASE_URL &&
+    url.hostname === '127.0.0.1' && url.pathname.startsWith('/local-photo/');
   if (
-    url.protocol !== 'https:' ||
+    (url.protocol !== 'https:' && !localPhoto) ||
     file.size > ticket.maxBytes ||
     ticket.requiredContentType !== contentType
   )

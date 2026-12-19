@@ -28,6 +28,7 @@ export const demoRelief = {
       !!b.vulnerabilitySignals?.suspectedMedicalEmergency;
     const item: OperationalIncidentView = {
       ...b,
+      photoUrl: b.photoObjectKey && 'https://local-s3-stub.invalid/' + b.photoObjectKey,
       incidentId,
       createdAt,
       updatedAt: createdAt,
@@ -57,6 +58,7 @@ export const demoRelief = {
       createdAt = now();
     const item: DonationOperationalView = {
       ...b,
+      photoUrl: b.photoObjectKey && 'https://local-s3-stub.invalid/' + b.photoObjectKey,
       donationId,
       createdAt,
       updatedAt: createdAt,
@@ -80,10 +82,17 @@ export const demoRelief = {
   },
   async track(kind: string, id: string, token: string) {
     if (tokens.get(id) !== token) throw Error('Invalid reference or token.');
-    if (kind === 'donations') return this.donation(id);
+    if (kind === 'donations') {
+      const d = await this.donation(id);
+      return { donationId: id, areaId: d.areaId, collectionZone: d.collectionZone, handoverMethod: d.handoverMethod,
+        items: d.items, status: d.status, verifiedQuantityTotal: d.verifiedQuantityTotal, pointsCredited: d.pointsCredited,
+        createdAt: d.createdAt, updatedAt: d.updatedAt };
+    }
     const i = MOCK_INCIDENTS.find((x) => x.incidentId === id);
     if (!i) throw Error('Report unavailable');
-    return { ...i };
+    return { incidentId: id, areaId: i.areaId, approximateLocation: i.approximateLocation, needTypes: i.needTypes,
+      affectedCount: i.affectedCount, status: i.status, priorityLevel: i.priorityLevel, medicalEscalationRequired: i.medicalEscalationRequired,
+      sourceType: i.sourceType, createdAt: i.createdAt, updatedAt: i.updatedAt };
   },
   async catalogue() {
     return { items: DEMO_REWARDS_CATALOGUE_FIXTURE };
@@ -114,6 +123,12 @@ export const demoRelief = {
     const old = MOCK_VOLUNTEERS.find((v) => v.volunteerId === s.userId);
     if (old) Object.assign(old, p);
     else MOCK_VOLUNTEERS.push(p);
+    return p;
+  },
+  async duty(s: SessionState, available: boolean) {
+    const p = MOCK_VOLUNTEERS.find(v => v.volunteerId === s.userId);
+    if (!p || s.role !== 'VOLUNTEER') throw Error('Set up your shift preferences first.');
+    p.available = available;
     return p;
   },
   async task(

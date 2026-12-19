@@ -106,13 +106,12 @@ try {
     await role('CITIZEN');
     await see('Coordinator access required');
     await page.getByText('Return home').click();
-    await see('120 SardiPoints');
+    await page.getByRole('link', { name: 'SardiPoints' }).waitFor();
     await fits();
     await role('VOLUNTEER');
-    await see('Nearby tasks');
-    await role('SHELTER_OPERATOR');
-    await see('Pending donations');
-    await role('NGO');
+    await see('Your shift');
+    assert.equal(await page.getByLabel('Demo role').locator('option[value="SHELTER_OPERATOR"]').count(), 0);
+    await role('ADMIN');
     await see('Priority incidents');
     await page.getByLabel('Area', { exact: true }).selectOption('delhi-east-demo');
     await see('No reports match this view');

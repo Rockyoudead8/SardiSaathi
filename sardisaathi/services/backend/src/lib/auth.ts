@@ -15,7 +15,6 @@ export interface AuthContext {
 const ROLE_PRIORITY: Array<{ group: string; role: UserRole }> = [
   { group: 'Admin', role: 'ADMIN' },
   { group: 'NGO', role: 'NGO' },
-  { group: 'ShelterOperator', role: 'SHELTER_OPERATOR' },
   { group: 'Volunteer', role: 'VOLUNTEER' },
   { group: 'Citizen', role: 'CITIZEN' },
 ];
@@ -67,7 +66,7 @@ export function extractAuthContext(
   if (config.authMode === 'local-dev') {
     const devUserId = getCaseInsensitiveHeader(event.headers, 'x-dev-user-id');
     const devRole = getCaseInsensitiveHeader(event.headers, 'x-dev-role') as UserRole | undefined;
-    if (devUserId && devRole && ['CITIZEN', 'VOLUNTEER', 'SHELTER_OPERATOR', 'NGO', 'ADMIN'].includes(devRole)) {
+    if (devUserId && devRole && ['CITIZEN', 'VOLUNTEER', 'NGO', 'ADMIN'].includes(devRole)) {
       return {
         userId: devUserId,
         role: devRole,

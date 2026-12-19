@@ -7,7 +7,7 @@ import { useSession } from '@/lib/auth/session';
 
 export function AdminGuard({ children }: { children: React.ReactNode }) {
   const { role, isDemoAuthMode, switchDemoSession } = useSession();
-  const allowed = role === 'ADMIN' || role === 'NGO' || role === 'SHELTER_OPERATOR';
+  const allowed = role === 'ADMIN' || role === 'NGO';
 
   if (!allowed) {
     return (
@@ -17,8 +17,8 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
         action={<ShieldAlert className="h-5 w-5 text-amber-600" />}
       >
         <p className="text-sm text-slate-700">
-          Your current session role is <strong>{role}</strong>. Sign in as an authorised Admin,
-          NGO Coordinator, or Shelter Operator to access incident verification, shelter inventory,
+          Your current session role is <strong>{role}</strong>. Sign in as an authorised coordinator
+          to access incident verification, shelter inventory,
           donation verification, and dispatch controls.
         </p>
         {isDemoAuthMode && (

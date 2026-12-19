@@ -21,6 +21,10 @@ A signed-in donor should use the authenticated creation route. Anonymous donatio
 
 ## 1. Cold Wave Intelligence
 
+Report and donation creation accept an optional `photoObjectKey` from the private upload endpoint (`REPORT_PHOTO` or `DONATION_PHOTO`, JPEG/PNG/WebP up to 5 MB). The photo is excluded from public tracking. Authorised incident detail and admin donation queue responses may include a short-lived `photoUrl`. An attached photo does not verify a report or donation.
+
+`GET /tasks/nearby` also returns the signed-in volunteer’s `onDuty` and `dutyArea` when a profile exists. `PUT /volunteers/profile` with just `{ "available": false }` updates only that volunteer’s availability, preserving preferences and assignments.
+
 | Method | Path | Purpose | Access |
 |---|---|---|---|
 | GET | `/intelligence/overview?areaId=...` | Role-filtered area summary, weather, alerts, incidents, shelters, resource gaps | Public-safe; `volunteerReadiness` included only for `VOLUNTEER`/`ADMIN`/`NGO` |
@@ -38,7 +42,7 @@ Use a configured area ID such as `delhi-north-demo`. Weather measurements can be
 | Method | Path | Purpose | Access |
 |---|---|---|---|
 | POST | `/incidents` | Create incident; returns `incidentId`, `trackingToken`, deterministic priority & duplicate flags | Public (rate-limited) / Authenticated |
-| GET | `/incidents?areaId=...&status=...` | Operational incident queue | `ADMIN`, `NGO`, `VOLUNTEER`, `SHELTER_OPERATOR` |
+| GET | `/incidents?areaId=...&status=...` | Operational incident queue | `ADMIN`, `NGO`, assigned `VOLUNTEER` |
 | GET | `/incidents/{id}` | Public redacted view via `X-Tracking-Token`, or full operational view for ops roles | Tracking token or Ops role |
 | PATCH | `/incidents/{id}/status` | Validated state transition (`RESOLVED` restricted to `ADMIN`/`NGO`) | `ADMIN`, `NGO`, `VOLUNTEER` |
 | POST | `/incidents/{id}/verify` | `VERIFY`, `MARK_DUPLICATE`, `ESCALATE_MEDICAL`, `REJECT` | `ADMIN`, `NGO` |
@@ -50,10 +54,10 @@ Incident creation accepts an optional UUID `idempotencyKey`. The first request a
 | Method | Path | Purpose | Access |
 |---|---|---|---|
 | GET | `/shelters?areaId=...&lat=...&lng=...&requiredBeds=...&needs=...` | List shelters + optional ranked recommendations (`recommendationOnly: true`) | Public-safe (verified/non-closed); Ops sees inventory + stale flag |
-| POST | `/shelters` | Register shelter + initial inventory | `ADMIN`, `NGO`, `SHELTER_OPERATOR` |
-| PATCH | `/shelters/{id}` | Update status/capacity/occupancy (`verified` restricted to `ADMIN`/`NGO`) | `ADMIN`, `NGO`, `SHELTER_OPERATOR` |
-| PATCH | `/shelters/{id}/inventory` | Absolute set or conditional delta (prevents negative stock) | `ADMIN`, `NGO`, `SHELTER_OPERATOR` |
-| POST | `/shelters/{id}/reservations` | Atomic `TransactWrite` bed reservation | `ADMIN`, `NGO`, `VOLUNTEER`, `SHELTER_OPERATOR` |
+| POST | `/shelters` | Register shelter + initial inventory | `ADMIN`, `NGO` |
+| PATCH | `/shelters/{id}` | Update status/capacity/occupancy and verification | `ADMIN`, `NGO` |
+| PATCH | `/shelters/{id}/inventory` | Absolute set or conditional delta (prevents negative stock) | `ADMIN`, `NGO` |
+| POST | `/shelters/{id}/reservations` | Atomic `TransactWrite` bed reservation | `ADMIN`, `NGO`, `VOLUNTEER` |
 
 ## 4. Volunteers & Tasks
 
@@ -73,11 +77,11 @@ Incident creation accepts an optional UUID `idempotencyKey`. The first request a
 | Method | Path | Purpose | Access |
 |---|---|---|---|
 | POST | `/donations` | Register approved supplies (`pointsAwarded: 0`, rejects medicines/cash with `422`) | Public (rate-limited) / Authenticated |
-| GET | `/donations?areaId=...&status=...` | Donation verification queue | `ADMIN`, `NGO`, `SHELTER_OPERATOR` |
+| GET | `/donations?areaId=...&status=...` | Donation verification queue | `ADMIN`, `NGO` |
 | GET | `/donations/demand?areaId=...` | Verified local shortages | Public-safe |
 | GET | `/donations/{id}` | Track donation (`X-Tracking-Token`, owner, or ops role) | Token / Donor / Ops |
-| POST | `/donations/{id}/handover` | Record handover (`PENDING_VERIFICATION`) | `VOLUNTEER`, `ADMIN`, `NGO`, `SHELTER_OPERATOR` |
-| POST | `/donations/{id}/verify` | Verify actual receipt & atomically/idempotently credit SardiPoints once | `ADMIN`, `NGO`, `SHELTER_OPERATOR` |
+| POST | `/donations/{id}/handover` | Record handover (`PENDING_VERIFICATION`) | `VOLUNTEER`, `ADMIN`, `NGO` |
+| POST | `/donations/{id}/verify` | Verify actual receipt & atomically/idempotently credit SardiPoints once | `ADMIN`, `NGO` |
 | GET | `/rewards/balance` | Authenticated user's SardiPoints balance | Authenticated |
 | GET | `/rewards/ledger` | Append-only reward transactions | Authenticated |
 | GET | `/rewards/catalogue` | Simulated demo rewards (`demoOnly: true`, `redeemable: false`) | Public |

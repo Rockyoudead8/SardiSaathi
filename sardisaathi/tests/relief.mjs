@@ -4,7 +4,7 @@ const browser = await chromium.launch({
   channel: process.env.BROWSER_CHANNEL || 'chrome',
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
 });
-const base = 'http://127.0.0.1:3000';
+const base = process.env.TEST_WEB_URL || 'http://127.0.0.1:3000';
 try {
   const errors = [];
   const page = async (role, path) => {
@@ -12,7 +12,8 @@ try {
     p.on('pageerror', (e) => errors.push(e.message));
     p.setDefaultTimeout(60000);
     await p.goto(base + path);
-    await p.getByLabel('Demo role').selectOption(role);
+    if (role === 'CITIZEN') await p.getByRole('button', { name: 'Demo sign in' }).click();
+    else if (role !== 'PUBLIC') await p.getByLabel('Demo role').selectOption(role);
     return p;
   };
   const button = (p, name) => p.getByRole('button', { name, exact: true }).click();
@@ -31,13 +32,22 @@ try {
   assert(await citizen.getByLabel('Older adult').isChecked());
   assert(await citizen.getByLabel('Blanket', { exact: true }).isChecked());
   await fit(citizen);
+  await citizen.locator('input[type=file]').setInputFiles('docs/screenshots/mobile.png');
   await button(citizen, 'Review report');
+  await citizen.getByAltText('Selected attachment').waitFor();
   await button(citizen, 'Confirm and submit');
   await see(citizen, 'Report submitted');
   const [id, token] = await citizen.locator('code.receipt').allTextContents();
   assert(id && token);
   await fit(citizen);
   const admin = await page('ADMIN', '/admin/incidents/' + id);
+  const photoLink = admin.getByRole('link', { name: 'View private photo' });
+  await photoLink.waitFor();
+  const image = await admin.request.get(await photoLink.getAttribute('href'));
+  assert.equal(image.headers()['content-type'], 'image/png');
+  const publicReport = await admin.request.get(`http://127.0.0.1:4000/incidents/${id}`, { headers: { 'x-tracking-token': token } });
+  assert(publicReport.ok());
+  assert(!('photoUrl' in await publicReport.json()));
   await button(admin, 'Verify report');
   const title = 'Blanket run ' + id;
   await admin.getByLabel('Task title').fill(title);
@@ -47,6 +57,12 @@ try {
   const vol = await page('PUBLIC', '/volunteer/tasks');
   await see(vol, 'Volunteer access required');
   await vol.getByLabel('Demo role').selectOption('VOLUNTEER');
+  await vol.getByRole('button', { name: /^Go (on|off) duty$/ }).waitFor();
+  if (await vol.getByRole('button', { name: 'Go on duty' }).count()) await button(vol, 'Go on duty');
+  await button(vol, 'Go off duty');
+  await see(vol, 'Off duty · existing assignments stay with you');
+  await button(vol, 'Go on duty');
+  await see(vol, 'Available for dispatch');
   const claim = async (text) => {
     await vol.waitForURL('**/volunteer/tasks');
     await vol.getByLabel('Search tasks').fill(text);
@@ -54,8 +70,7 @@ try {
     await button(vol, 'Accept task');
     await see(vol, `Can you safely carry out`);
     await button(vol, 'Confirm acceptance');
-    await vol.getByText('Accepted · Open assignments').click();
-    await vol.waitForURL('**/volunteer/assignments');
+    await vol.getByRole('button', { name: /Active assignments/, pressed: true }).waitFor();
     await vol.getByLabel('Search tasks').fill(text);
     await vol.getByRole('heading', { name: new RegExp(text) }).waitFor();
     await button(vol, 'Start task');
@@ -72,7 +87,8 @@ try {
   await button(admin, 'Verify resolution');
   await see(admin, 'Assistance verified');
   async function track(ref, secret, status) {
-    await citizen.getByText('Track status', { exact: true }).first().click();
+    await citizen.getByRole('link', { name: 'Home', exact: true }).click();
+    await citizen.getByRole('link', { name: 'Track status', exact: true }).click();
     await citizen.getByLabel('Reference').fill(ref);
     await citizen.getByLabel('Private tracking token').fill(secret);
     await button(citizen, 'Check status');
@@ -81,21 +97,26 @@ try {
   }
   await track(id, token, 'Resolved');
   console.log('OK report, role gate, dispatch, acceptance, evidence, review and tracking');
+  await citizen.getByRole('link', { name: 'Home', exact: true }).click();
   await citizen.getByRole('link', { name: 'Donate supplies' }).click();
   await citizen.getByRole('combobox', { name: 'Supply' }).selectOption('BLANKETS');
+  assert.equal(await citizen.getByRole('link', { name: 'Report a need' }).count(), 0);
   await citizen.getByLabel('Quantity').fill('2');
   await citizen.getByLabel('Handover').selectOption('PICKUP');
   const zone = 'Sector ' + Date.now();
   await citizen.getByLabel('Collection zone').fill(zone);
+  await citizen.locator('input[type=file]').setInputFiles('docs/screenshots/mobile.png');
   await button(citizen, 'Review donation');
   await button(citizen, 'Confirm donation');
   await see(citizen, 'Donation registered');
   const [donation, key] = await citizen.locator('code.receipt').allTextContents();
   await admin.getByRole('navigation').getByText('Donations').click();
   const panel = admin.locator('section').filter({ hasText: zone });
+  await panel.getByRole('link', { name: 'View private photo' }).waitFor();
   await panel.getByText('Publish pickup').click();
   await see(admin, 'Pickup published');
-  await vol.getByRole('link', { name: 'Nearby tasks', exact: true }).click();
+  await vol.getByRole('button', { name: /Available tasks/ }).click();
+  await button(vol, 'Refresh data');
   await claim(zone);
   await vol.getByLabel('Items and quantities received').fill('2 blankets');
   await vol.getByLabel('Received at the collection point').check();
@@ -113,10 +134,11 @@ try {
   await panel.getByText('Submit verification').click();
   await see(admin, 'Review recorded');
   await track(donation, key, 'Rewarded');
+  await citizen.getByRole('link', { name: 'Home', exact: true }).click();
   await citizen.getByRole('link', { name: 'SardiPoints' }).click();
   await see(citizen, donation);
   await fit(citizen);
-  await vol.getByRole('link', { name: 'Availability', exact: true }).click();
+  await vol.getByRole('link', { name: 'Shift preferences', exact: true }).click();
   await vol.getByRole('combobox', { name: 'Availability' }).selectOption('yes');
   await vol.getByLabel('Travel radius').fill('6');
   await button(vol, 'Save availability');
@@ -132,6 +154,7 @@ try {
     .or(vol.locator('.agent-tasks'))
     .first()
     .waitFor();
+  await citizen.getByRole('link', { name: 'Home', exact: true }).click();
   await citizen.getByRole('link', { name: 'Find shelter' }).click();
   await see(citizen, 'Civil Lines Community Hall');
   await fit(citizen);

@@ -1,5 +1,13 @@
 # SardiSaathi implementation status
 
+- Area overview reuses incident, shelter and inventory reads across capacity and shortage calculations. Operational inventory reads run in bounded batches; public shelter discovery does not read private inventories.
+
+- Shelter management lives in Admin; there is no separate operator role. Volunteer home and workspace pages show Seva before the shift board.
+
+- Citizen and guest share home actions above the weather; NGO coordinators use Admin. Donations have a focused page with illustrative reward offers.
+- Volunteer shift board combines duty controls, available work, active assignments and report entry. Local fixtures include active assignments, shelters across four zones and a verified donation with ledger credit.
+- Reports and donations accept optional private photos; task completion accepts evidence photos. Use `npm run demo` for prebuilt local navigation.
+
 ## Verified locally on 17 December 2026
 
 - [x] Shared TypeScript contracts, npm lockfile, local API and web launcher.

@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const origin = req.headers.get('origin');
   const loopback = /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/;
   const demo =
-    process.env.NODE_ENV === 'development' &&
+    (process.env.NODE_ENV === 'development' || process.env.SARDI_LOCAL_DEMO === '1') &&
     loopback.test(new URL(req.url).origin) &&
     !!origin &&
     loopback.test(origin) &&

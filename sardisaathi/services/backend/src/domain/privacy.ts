@@ -33,6 +33,7 @@ export interface StoredIncident extends StoreItem {
   sourceType: SourceType;
   sourceChannel: string;
   voiceAudioObjectKey?: string;
+  photoObjectKey?: string;
   transcriptText?: string;
   verifiedBy?: string;
   verifiedAt?: string;

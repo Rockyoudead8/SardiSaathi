@@ -11,6 +11,7 @@ import { relief } from '@/lib/api/relief';
 import { AREA_OPTIONS, useSession } from '@/lib/auth/session';
 import { interpret, needs, signals } from '@/lib/voice/guide';
 import { assist } from '@/lib/voice/agent';
+import { usePhotoAttachment } from '@/components/shared/PhotoAttachment';
 
 export default function Report() {
   const [result, save] = useState<ReceiptData>();
@@ -27,6 +28,8 @@ function Draft({ save }: { save: (data: ReceiptData) => void }) {
     [review, show] = useState(false),
     [landmark, pin] = useState('');
   const [suggestion, suggest] = useState('');
+  const photo = usePhotoAttachment('REPORT_PHOTO');
+  const [requestKey] = useState(() => crypto.randomUUID());
   const medical = types.includes('MEDICAL_EMERGENCY') || needs.MEDICAL_EMERGENCY.test(description);
   const area = AREA_OPTIONS.find((a) => a.areaId === s.areaId)?.label;
   const ready = description.trim().length >= 5 && place.trim().length >= 3 && !!count && types.length > 0;
@@ -54,6 +57,7 @@ function Draft({ save }: { save: (data: ReceiptData) => void }) {
   }
   const body: CreateIncidentRequest = {
     areaId: s.areaId,
+    idempotencyKey: requestKey,
     approximateLocation: place.trim(),
     exactLandmarkOpsOnly: landmark.trim() || undefined,
     description: description.trim(),
@@ -88,6 +92,7 @@ function Draft({ save }: { save: (data: ReceiptData) => void }) {
           </p>
           {landmark && <p>Private landmark: {landmark}</p>}
           <p>{description}</p>
+          {photo.preview}
           <p>
             {Object.entries(signals)
               .filter(([k]) => flags[k as keyof VulnerabilitySignals])
@@ -106,7 +111,7 @@ function Draft({ save }: { save: (data: ReceiptData) => void }) {
             <button
               className="primary"
               disabled={busy}
-              onClick={() => run(async () => save(await relief(s).report(body)))}
+               onClick={() => run(async () => save(await relief(s).report({ ...body, photoObjectKey: await photo.objectKey() })))}
             >
               {busy ? 'Submitting…' : 'Confirm and submit'}
             </button>
@@ -198,6 +203,8 @@ function Draft({ save }: { save: (data: ReceiptData) => void }) {
               </label>
             ))}
           </div>
+          {photo.picker}
+          {photo.preview}
           <button className="primary" disabled={busy || !ready}>
             Review report
           </button>

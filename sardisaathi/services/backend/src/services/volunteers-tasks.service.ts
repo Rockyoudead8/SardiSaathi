@@ -81,6 +81,15 @@ export class VolunteersTasksService {
     return items.filter((v) => v.available);
   }
 
+  async setAvailability(auth: AuthContext, available: boolean): Promise<VolunteerProfile> {
+    requireRole(auth, ['VOLUNTEER']);
+    const pk = `VOLUNTEER#${auth.userId}`;
+    if (!await this.store.get(pk, 'PROFILE')) throw Errors.notFound('Set up your shift preferences first.');
+    return this.store.update<StoredVolunteer>(pk, 'PROFILE', {
+      set: { available, updatedAt: new Date().toISOString() }, conditions: [{ type: 'EXISTS' }],
+    });
+  }
+
   async createTask(req: CreateTaskRequest, auth: AuthContext): Promise<TaskRecord> {
     requireRole(auth, ['ADMIN', 'NGO']);
 
@@ -171,15 +180,21 @@ export class VolunteersTasksService {
   }
 
   async listNearbyTasks(auth: AuthContext, areaId?: string): Promise<TaskRecord[]> {
+    return (await this.taskBoard(auth, areaId)).items;
+  }
+
+  async taskBoard(auth: AuthContext, areaId?: string) {
     requireRole(auth, ['VOLUNTEER', 'ADMIN', 'NGO']);
 
     if (auth.role !== 'VOLUNTEER' && areaId)
-      return this.store.queryGsi<StoredTask>('GSI3', 'AREA#' + areaId + '#TASK', undefined, {
+      return { items: await this.store.queryGsi<StoredTask>('GSI3', 'AREA#' + areaId + '#TASK', undefined, {
         scanIndexForward: false,
-      });
-    const volunteer = await this.store.get<StoredVolunteer>(`VOLUNTEER#${auth.userId}`, 'PROFILE');
-    const available = await this.store.queryGsi<StoredTask>('GSI2', 'TASK_STATUS#AVAILABLE');
-    const assigned = await this.store.queryGsi<StoredTask>('GSI2', `VOLUNTEER#${auth.userId}#TASK`);
+      }) };
+    const [volunteer, available, assigned] = await Promise.all([
+      this.store.get<StoredVolunteer>(`VOLUNTEER#${auth.userId}`, 'PROFILE'),
+      this.store.queryGsi<StoredTask>('GSI2', 'TASK_STATUS#AVAILABLE'),
+      this.store.queryGsi<StoredTask>('GSI2', `VOLUNTEER#${auth.userId}#TASK`),
+    ]);
 
     const mergedMap = new Map<string, StoredTask>();
     for (const t of [...available, ...assigned]) {
@@ -188,7 +203,7 @@ export class VolunteersTasksService {
       mergedMap.set(t.taskId, t);
     }
 
-    return rankTasksForVolunteer([...mergedMap.values()], volunteer);
+    return { items: rankTasksForVolunteer([...mergedMap.values()], volunteer), onDuty: volunteer?.available, dutyArea: volunteer?.areaId };
   }
 
   async getTask(taskId: string, auth: AuthContext): Promise<TaskRecord> {

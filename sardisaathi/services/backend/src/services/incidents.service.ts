@@ -106,6 +106,7 @@ export class IncidentsService {
       sourceType: 'UNVERIFIED_REPORT',
       sourceChannel: req.sourceChannel,
       voiceAudioObjectKey: req.voiceAudioObjectKey,
+      photoObjectKey: req.photoObjectKey,
       transcriptText: req.transcriptText,
       createdAt: now,
       updatedAt: now,
@@ -172,7 +173,7 @@ export class IncidentsService {
     auth: AuthContext,
     filters?: { areaId?: string; status?: IncidentStatus },
   ): Promise<OperationalIncidentView[]> {
-    requireRole(auth, ['ADMIN', 'NGO', 'VOLUNTEER', 'SHELTER_OPERATOR']);
+    requireRole(auth, ['ADMIN', 'NGO', 'VOLUNTEER']);
 
     const items = filters?.areaId
       ? await this.store.queryGsi<StoredIncident>(
@@ -214,7 +215,7 @@ export class IncidentsService {
     }
 
     const isOpsRole =
-      auth.isAuthenticated && ['ADMIN', 'NGO', 'VOLUNTEER', 'SHELTER_OPERATOR'].includes(auth.role);
+      auth.isAuthenticated && ['ADMIN', 'NGO', 'VOLUNTEER'].includes(auth.role);
 
     if (isOpsRole && auth.role === 'VOLUNTEER') {
       const task =
@@ -231,7 +232,8 @@ export class IncidentsService {
       if (item.voiceAudioObjectKey && this.evidenceStorage) {
         audioUrl = await this.evidenceStorage.createPresignedDownloadUrl(item.voiceAudioObjectKey);
       }
-      return toOperationalIncidentView(item, audioUrl);
+      return { ...toOperationalIncidentView(item, audioUrl),
+        photoUrl: item.photoObjectKey ? await this.evidenceStorage?.createPresignedDownloadUrl(item.photoObjectKey) : undefined };
     }
 
     if (

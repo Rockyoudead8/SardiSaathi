@@ -10,6 +10,8 @@
   ],
   "scripts": {
     "dev": "npm run contracts && node dev.mjs",
+    "demo": "npm run contracts && node dev.mjs --demo",
+    "demo:start": "node dev.mjs --demo --reuse-build",
     "dev:backend": "npm --workspace @sardisaathi/backend run dev",
     "dev:web": "npm --workspace @sardisaathi/web run dev",
     "contracts": "npm --workspace @sardisaathi/shared-contracts run build",

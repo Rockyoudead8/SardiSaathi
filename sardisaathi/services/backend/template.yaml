@@ -205,12 +205,6 @@ Resources:
       GroupName: Volunteer
       UserPoolId: !Ref SardiSaathiUserPool
 
-  ShelterOperatorGroup:
-    Type: AWS::Cognito::UserPoolGroup
-    Properties:
-      GroupName: ShelterOperator
-      UserPoolId: !Ref SardiSaathiUserPool
-
   NgoGroup:
     Type: AWS::Cognito::UserPoolGroup
     Properties:

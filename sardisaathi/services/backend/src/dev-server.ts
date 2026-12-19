@@ -10,7 +10,7 @@ import { buildVoiceHandler } from './handlers/voice.js';
 import { buildVolunteersTasksHandler } from './handlers/volunteers-tasks.js';
 import { loadConfig } from './lib/config.js';
 import { InMemoryDataStore } from './lib/memory-store.js';
-import { StubEvidenceStorage } from './lib/s3.js';
+import { LocalPhotoStorage } from './lib/local-photos.js';
 import { seedDemoData } from './seeds/demo-data.js';
 
 const PORT = Number(process.env.PORT ?? 4000);
@@ -22,10 +22,11 @@ config.bedrockModelId=undefined;
 const store = new InMemoryDataStore();
 await seedDemoData(store);
 
+const photos = new LocalPhotoStorage(PORT, config.presignedUrlTtlSeconds);
 const runtime = createRuntime({
   config,
   store,
-  evidenceStorage: new StubEvidenceStorage(config.presignedUrlTtlSeconds),
+  evidenceStorage: photos,
   useAwsTranscribe: false,
 });
 
@@ -115,7 +116,7 @@ function matchRoute(method: string, pathname: string): {
 
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin ?? 'http://localhost:3000';
-  if (['http://localhost:3000', 'http://127.0.0.1:3000'].includes(origin)) {
+  if (/^http:\/\/(?:localhost|127\.0\.0\.1):300[01]$/.test(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,PUT,OPTIONS');
@@ -131,6 +132,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   const url = new URL(req.url ?? '/', `http://localhost:${PORT}`);
+  if (url.pathname.startsWith('/local-photo/')) {
+    await photos.serve(url.pathname.slice('/local-photo/'.length), req, res);
+    return;
+  }
   const matched = matchRoute(req.method ?? 'GET', url.pathname);
   if (!matched) {
     res.writeHead(404, { 'Content-Type': 'application/json' });

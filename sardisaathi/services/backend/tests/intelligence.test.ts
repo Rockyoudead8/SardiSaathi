@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildIntelligenceHandler } from '../src/handlers/intelligence.js';
 import { seedDemoData } from '../src/seeds/demo-data.js';
 import { createTestContext, makeApiEvent } from './helpers.js';
@@ -11,6 +11,8 @@ describe('Cold Wave Intelligence caching, threshold alerts, provenance, and role
     weatherProvider.feelsLikeC = 1.5;
 
     const handler = buildIntelligenceHandler(runtime);
+    const indexReads = vi.spyOn(store, 'queryGsi');
+    const inventoryReads = vi.spyOn(store, 'queryByPk');
 
     // 1. Public overview omits volunteerReadiness and triggers SEVERE alert (<= 4C)
     const pubRes = await handler(
@@ -27,6 +29,13 @@ describe('Cold Wave Intelligence caching, threshold alerts, provenance, and role
     expect(pubBody.alerts.some((a: { level: string }) => a.level === 'SEVERE')).toBe(true);
     expect(pubBody.weather.provenance.sourceType).toBe('WEATHER_PROVIDER');
     expect(weatherProvider.calls).toBe(1);
+    expect(indexReads.mock.calls.map(([, key]) => key).sort()).toEqual([
+      'AREA#delhi-north-demo#DEMAND', 'AREA#delhi-north-demo#INCIDENTS', 'AREA#delhi-north-demo#SHELTER',
+    ]);
+    expect(inventoryReads.mock.calls).toEqual([['SHELTER#shelter-kashmere-demo', 'INVENTORY#']]);
+    expect(pubBody.shelterSummary.availableBeds).toBe(12);
+    expect(pubBody.resourceGaps.find((gap: { itemCategory: string }) => gap.itemCategory === 'BLANKETS'))
+      .toMatchObject({ availableShelterStock: 14, shortageQuantity: 11 });
 
     // 2. Second request uses DynamoDB cache instead of calling upstream weather provider again
     const adminRes = await handler(

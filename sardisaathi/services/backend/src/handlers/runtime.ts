@@ -56,7 +56,7 @@ export function createRuntime(overrides?: RuntimeOverrides): BackendRuntime {
     incidents: new IncidentsService(store, config, evidenceStorage, notifier),
     shelters: new SheltersService(store, config),
     volunteersTasks: new VolunteersTasksService(store, evidenceStorage),
-    donationsRewards: new DonationsRewardsService(store, config),
+    donationsRewards: new DonationsRewardsService(store, config, evidenceStorage),
     intelligence: new IntelligenceService(store, config, overrides?.weatherProvider, aiSummary),
     voice: new VoiceService(
       evidenceStorage,

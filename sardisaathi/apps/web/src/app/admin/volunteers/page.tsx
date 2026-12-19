@@ -122,7 +122,7 @@ export default function Dispatch() {
                         run(async () => {
                           const task = await api.getTask(s, j.taskId);
                           if (!task.evidenceDownloadUrl) throw Error('Evidence unavailable');
-                          if (s.isDemoAuthMode) {
+                          if (task.evidenceDownloadUrl.startsWith('https://local-s3-stub.invalid/')) {
                             alert('Demo evidence reference · ' + task.evidenceObjectKey);
                             return;
                           }

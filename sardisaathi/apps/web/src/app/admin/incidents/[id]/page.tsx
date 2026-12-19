@@ -1,4 +1,5 @@
 'use client';
+import { PrivatePhoto } from '@/components/shared/PhotoAttachment';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { apiClient as api } from '@/lib/api/client';
@@ -67,6 +68,7 @@ export default function Review() {
               </strong>
               {i.exactLandmarkOpsOnly && <p>{i.exactLandmarkOpsOnly}</p>}
               {i.transcriptText && <blockquote>{i.transcriptText}</blockquote>}
+              <PrivatePhoto url={i.photoUrl} />
               {i.voiceAudioPresignedUrl && <audio controls src={i.voiceAudioPresignedUrl} />}
               <h3>Priority factors · {i.priorityScore}</h3>
               <ul>
@@ -91,10 +93,10 @@ export default function Review() {
                     {n.note}
                   </p>
                 ))}
-                {task.evidenceDownloadUrl && s.isDemoAuthMode && (
+                {task.evidenceDownloadUrl?.startsWith('https://local-s3-stub.invalid/') && (
                   <p>Demo evidence reference · {task.evidenceObjectKey}</p>
                 )}
-                {task.evidenceDownloadUrl && !s.isDemoAuthMode && (
+                {task.evidenceDownloadUrl && !task.evidenceDownloadUrl.startsWith('https://local-s3-stub.invalid/') && (
                   <a
                     className="link"
                     href={task.evidenceDownloadUrl}

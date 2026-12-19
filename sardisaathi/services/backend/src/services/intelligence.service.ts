@@ -20,7 +20,7 @@ import type { AuthContext } from '../lib/auth.js';
 import { logWarn } from '../lib/logger.js';
 import type { DataStore, StoreItem } from '../lib/store.js';
 import type { AiSummaryService } from './ai-summary.service.js';
-import type { StoredShelter } from './shelters.service.js';
+import { readShelterInventories, type StoredInventory, type StoredShelter } from './shelters.service.js';
 
 export interface WeatherProvider {
   fetchWeather(area: AreaDefinition): Promise<WeatherConditionSnapshot>;
@@ -253,7 +253,8 @@ export class IntelligenceService {
 
   async getResourceGaps(areaId: string): Promise<IntelligenceResourceGapsResponse> {
     const area = resolveArea(areaId);
-    const gaps = await this.computeResourceGaps(area);
+    const { incidents, demands, inventories } = await this.loadAreaResources(area);
+    const gaps = this.computeResourceGaps(area, incidents, demands, inventories);
     return {
       areaId: area.areaId,
       areaLabel: area.areaLabel,
@@ -268,26 +269,20 @@ export class IntelligenceService {
     options?: { includeSummary?: boolean },
   ): Promise<IntelligenceOverviewResponse> {
     const area = resolveArea(areaId);
-    const [{ weather }, incidents, shelters, resourceGaps] = await Promise.all([
+    const nowIso = new Date().toISOString();
+    const canViewVolunteerReadiness =
+      auth.isAuthenticated && ['VOLUNTEER', 'ADMIN', 'NGO'].includes(auth.role);
+    const [{ weather }, resources, volunteerReadiness] = await Promise.all([
       this.getWeather(area.areaId),
-      this.store.queryGsi<StoredIncident>('GSI1', `AREA#${area.areaId}#INCIDENTS`),
-      this.store.queryGsi<StoredShelter>('GSI3', `AREA#${area.areaId}#SHELTER`),
-      this.computeResourceGaps(area),
+      this.loadAreaResources(area),
+      canViewVolunteerReadiness ? this.aggregateVolunteers(area, nowIso) : undefined,
     ]);
 
     const { alerts } = evaluateColdWaveAlerts(weather, this.config.coldWaveThresholds);
-    const nowIso = new Date().toISOString();
-
+    const { incidents, shelters, demands, inventories } = resources;
     const incidentSummary = this.aggregateIncidents(area, incidents, nowIso);
-    const shelterSummary = await this.aggregateShelters(area, shelters, nowIso);
-
-    const canViewVolunteerReadiness =
-      auth.isAuthenticated && ['VOLUNTEER', 'ADMIN', 'NGO'].includes(auth.role);
-
-    let volunteerReadiness: VolunteerReadinessSummary | undefined;
-    if (canViewVolunteerReadiness) {
-      volunteerReadiness = await this.aggregateVolunteers(area, nowIso);
-    }
+    const shelterSummary = this.aggregateShelters(area, shelters, inventories, nowIso);
+    const resourceGaps = this.computeResourceGaps(area, incidents, demands, inventories);
 
     const baseOverview: Omit<IntelligenceOverviewResponse, 'aiSummary'> = {
       areaId: area.areaId,
@@ -437,11 +432,12 @@ export class IntelligenceService {
     };
   }
 
-  private async aggregateShelters(
+  private aggregateShelters(
     area: AreaDefinition,
     shelters: StoredShelter[],
+    inventories: Map<string, StoredInventory[]>,
     nowIso: string,
-  ): Promise<ShelterCapacitySummary> {
+  ): ShelterCapacitySummary {
     const verifiedOpen = shelters.filter(
       (s) => s.verified && ['OPEN', 'LIMITED'].includes(s.operatingStatus),
     );
@@ -449,7 +445,7 @@ export class IntelligenceService {
     let staleInventoryShelters = 0;
 
     for (const s of verifiedOpen) {
-      const inventory = await this.store.queryByPk('SHELTER#' + s.shelterId, 'INVENTORY#');
+      const inventory = inventories.get(s.shelterId) ?? [];
       if (
         !inventory.length ||
         inventory.some((item) => Date.parse(String(item.updatedAt)) < staleCutoffMs)
@@ -477,8 +473,7 @@ export class IntelligenceService {
     };
   }
 
-  private async computeResourceGaps(area: AreaDefinition): Promise<ResourceGapItem[]> {
-    const nowIso = new Date().toISOString();
+  private async loadAreaResources(area: AreaDefinition) {
     const [incidents, shelters, demands] = await Promise.all([
       this.store.queryGsi<StoredIncident>('GSI1', `AREA#${area.areaId}#INCIDENTS`),
       this.store.queryGsi<StoredShelter>('GSI3', `AREA#${area.areaId}#SHELTER`),
@@ -492,6 +487,18 @@ export class IntelligenceService {
       >('GSI3', `AREA#${area.areaId}#DEMAND`),
     ]);
 
+    const inventories = await readShelterInventories(this.store,
+      shelters.filter(s => s.verified && s.operatingStatus !== 'CLOSED'));
+    return { incidents, shelters, demands, inventories };
+  }
+
+  private computeResourceGaps(
+    area: AreaDefinition,
+    incidents: StoredIncident[],
+    demands: Array<{ category: string; neededQuantity: number; fulfilledQuantity: number }>,
+    inventories: Map<string, StoredInventory[]>,
+  ): ResourceGapItem[] {
+    const nowIso = new Date().toISOString();
     const needMap = new Map<string, number>();
     const activeIncidents = incidents.filter(
       (i) => !['RESOLVED', 'CANCELLED', 'DUPLICATE', 'UNABLE_TO_RESOLVE'].includes(i.status),
@@ -519,10 +526,7 @@ export class IntelligenceService {
     }
 
     const stockMap = new Map<string, number>();
-    for (const s of shelters.filter((sh) => sh.verified && sh.operatingStatus !== 'CLOSED')) {
-      const inv = await this.store.queryByPk<
-        StoreItem & { itemCategory: string; quantity: number }
-      >(`SHELTER#${s.shelterId}`, 'INVENTORY#');
+    for (const inv of inventories.values()) {
       for (const item of inv) {
         if (
           Date.parse(String(item.updatedAt)) <

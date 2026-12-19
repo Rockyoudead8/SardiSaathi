@@ -68,9 +68,7 @@ function getBaseUrl(): string {
 function buildHeaders(
   session: Pick<SessionState, 'role' | 'userId' | 'jwtToken' | 'isDemoAuthMode'>,
 ): Record<string, string> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
+  const headers: Record<string, string> = {};
   if (session.jwtToken) {
     headers.Authorization = `Bearer ${session.jwtToken}`;
   } else if (session.isDemoAuthMode && session.userId && session.role !== 'PUBLIC') {
@@ -90,6 +88,7 @@ export async function requestJson<T>(
     ...init,
     headers: {
       ...buildHeaders(session),
+      ...(init?.body != null ? { 'Content-Type': 'application/json' } : {}),
       ...(init?.headers as Record<string, string> | undefined),
     },
     cache: 'no-store',
@@ -614,9 +613,11 @@ export const apiClient = {
     return { data: res.items, isMockMode: false };
   },
 
-  async listNearbyTasks(session: SessionState): Promise<ApiResult<TaskRecord[]>> {
+  async listNearbyTasks(session: SessionState): Promise<ApiResult<TaskRecord[]> & { onDuty?: boolean; dutyArea?: string }> {
     if (session.apiMode === 'mock') {
+      const profile = MOCK_VOLUNTEERS.find(v => v.volunteerId === session.userId);
       return {
+        onDuty: profile?.available, dutyArea: profile?.areaId,
         data: mockTasksState.filter(
           (t) =>
             t.areaId === session.areaId &&
@@ -628,11 +629,11 @@ export const apiClient = {
         isMockMode: true,
       };
     }
-    const res = await requestJson<{ items: TaskRecord[] }>(
+    const res = await requestJson<{ items: TaskRecord[]; onDuty?: boolean; dutyArea?: string }>(
       `/tasks/nearby?areaId=${encodeURIComponent(session.areaId)}`,
       session,
     );
-    return { data: res.items, isMockMode: false };
+    return { data: res.items, onDuty: res.onDuty, dutyArea: res.dutyArea, isMockMode: false };
   },
 
   async getTask(session: SessionState, id: string) {

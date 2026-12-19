@@ -168,4 +168,17 @@ export const MOCK_TASKS: TaskRecord[] = [
     updatedAt: NOW,
     isSyntheticDemo: true,
   },
+  {
+    taskId: 'tsk-demo-302', taskType: 'SHELTER_TRANSFER', areaId: DEMO_AREA_ID,
+    title: 'Escort a family to the shelter desk', instructions: 'Meet the relief coordinator at reception.',
+    needTypes: ['SHELTER'], priorityLevel: 'MEDIUM', status: 'ACCEPTED', assignedVolunteerId: 'vol-demo-1',
+    acceptedAt: NOW, progressNotes: [{ timestamp: NOW, actorId: 'vol-demo-1', note: 'Shift accepted', status: 'ACCEPTED' }],
+    createdAt: NOW, updatedAt: NOW, isSyntheticDemo: true,
+  },
+  {
+    taskId: 'tsk-demo-303', taskType: 'DONATION_DELIVERY', areaId: DEMO_AREA_ID,
+    title: 'Deliver bedding to the night shelter', instructions: 'Collect bedding at the supply desk.',
+    needTypes: ['BLANKET'], priorityLevel: 'MEDIUM', status: 'AVAILABLE',
+    progressNotes: [], createdAt: NOW, updatedAt: NOW, isSyntheticDemo: true,
+  },
 ];

@@ -24,6 +24,8 @@ const MAX_BYTES_BY_PURPOSE: Record<VoiceUploadUrlRequest['purpose'], number> = {
   VOICE_REPORT: 10 * 1024 * 1024,
   TASK_EVIDENCE: 5 * 1024 * 1024,
   DONATION_EVIDENCE: 5 * 1024 * 1024,
+  REPORT_PHOTO: 5 * 1024 * 1024,
+  DONATION_PHOTO: 5 * 1024 * 1024,
 };
 
 export function buildValidatedObjectKey(req: VoiceUploadUrlRequest): {
@@ -43,7 +45,9 @@ export function buildValidatedObjectKey(req: VoiceUploadUrlRequest): {
     throw Errors.validation(`${req.purpose} requires an image/* contentType`);
   }
 
-  const prefix = req.purpose === 'VOICE_REPORT' ? 'voice' : 'evidence';
+  const prefix = req.purpose === 'VOICE_REPORT' ? 'voice'
+    : req.purpose === 'REPORT_PHOTO' ? 'evidence/report'
+    : req.purpose === 'DONATION_PHOTO' ? 'evidence/donation' : 'evidence';
   const ext = CONTENT_TYPE_EXT[req.contentType];
   const datePart = new Date().toISOString().slice(0, 10);
   const id = crypto.randomUUID();

@@ -113,4 +113,37 @@ export async function seedOperations(runtime: BackendRuntime) {
         admin,
       );
   }
+  for (const [name, zone, beds, occupied, lat, lng] of [
+    ['Model Town Winter Hall', areaId, 32, 22, 28.704, 77.194],
+    ['Daryaganj Community Room', 'delhi-central-demo', 26, 18, 28.644, 77.242],
+    ['Mayur Vihar Relief Hall', 'delhi-east-demo', 36, 14, 28.606, 77.294],
+    ['Sector 18 Winter Shelter', 'noida-sector18-demo', 24, 12, 28.571, 77.323],
+  ] as const) {
+    const shelter = await runtime.shelters.createShelter({
+      areaId: zone, name: name + ' (Demo)', approximateAddress: name + ' collection desk (Demo)',
+      capacityBeds: beds, occupiedBeds: occupied, verified: true, lat, lng,
+    }, admin);
+    await runtime.volunteersTasks.createTask({
+      areaId: zone, shelterId: shelter.shelterId, taskType: 'DONATION_DELIVERY',
+      title: 'Deliver bedding to ' + name, instructions: 'Collect clean bedding at the relief desk and check in at reception.',
+      needTypes: ['BLANKET'],
+    }, admin);
+  }
+  for (const [title, taskType] of [
+    ['Escort a family to the shelter desk', 'SHELTER_TRANSFER'],
+    ['Pack winter kits at the collection desk', 'ASSISTANCE'],
+  ] as const) {
+    const job = await runtime.volunteersTasks.createTask({
+      areaId, title, taskType, instructions: 'Check in with the Civil Lines coordinator before starting.',
+    }, admin);
+    await runtime.volunteersTasks.acceptTask(job.taskId, { explicitConfirmation: true }, vol);
+  }
+  const gift = await runtime.donationsRewards.createDonation({
+    areaId, handoverMethod: 'DROP_OFF', collectionZone: 'Winter clothing drive (Demo)',
+    items: [{ category: 'JACKETS', quantity: 6, unit: 'pieces', condition: 'NEW' }],
+  }, donor);
+  await runtime.donationsRewards.recordHandover(gift.donationId, { receivedAtCollectionPoint: true }, admin);
+  await runtime.donationsRewards.verifyDonation(gift.donationId, {
+    decision: 'VERIFIED', verifiedItems: [{ category: 'JACKETS', receivedQuantity: 6, condition: 'NEW' }],
+  }, admin);
 }

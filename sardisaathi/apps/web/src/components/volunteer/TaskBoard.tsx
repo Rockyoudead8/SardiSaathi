@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Bike, House, PackageOpen, HandHeart } from 'lucide-react';
 import type { TaskRecord } from '@sardisaathi/shared-contracts';
 import {
   Panel,
@@ -8,7 +9,6 @@ import {
   human,
   time,
   Empty,
-  tasks,
   useData,
   field,
   Input,
@@ -20,22 +20,32 @@ import { relief } from '@/lib/api/relief';
 import { upload } from '@/lib/voice/speech';
 
 type View = 'mine' | 'nearby';
+const taskIcons = {
+  ASSISTANCE: HandHeart,
+  DONATION_PICKUP: PackageOpen,
+  DONATION_DELIVERY: Bike,
+  SHELTER_TRANSFER: House,
+};
 const area = (id: string) => AREA_OPTIONS.find((a) => a.areaId === id)?.label.split(' (')[0] ?? id;
 export function TaskBoard({ view }: { view: View }) {
-  const { s, data, feedback, reload } = useData(tasks, true);
-  const mine = view === 'mine';
+  const { s, data: board, feedback, reload } = useData(apiClient.listNearbyTasks, true);
+  const data = board?.data;
+  const [tab, setTab] = useState(view);
+  const mine = tab === 'mine';
   const [query, search] = useState(''),
     [priority, filter] = useState(''),
     [selected, pick] = useState('');
   useEffect(() => {
+    setTab(view);
     if (view === 'mine') pick(new URLSearchParams(window.location.search).get('task') ?? '');
   }, [view]);
   const details = useRef<HTMLDivElement>(null);
-  const list = (data ?? []).filter(
+  const assigned = data?.filter(
+    (t) => t.assignedVolunteerId === s.userId && !['CANCELLED', 'COMPLETED'].includes(t.status),
+  );
+  const available = data?.filter((t) => t.status === 'AVAILABLE');
+  const list = ((mine ? assigned : available) ?? []).filter(
     (t) =>
-      (mine
-        ? t.assignedVolunteerId === s.userId && !['CANCELLED', 'COMPLETED'].includes(t.status)
-        : t.status === 'AVAILABLE') &&
       (!priority || priority === t.priorityLevel) &&
       [t.title, human(t.taskType), ...t.needTypes.map(human)]
         .join(' ')
@@ -49,6 +59,26 @@ export function TaskBoard({ view }: { view: View }) {
   }
   return (
     <div className="stack">
+      <DutyControls available={board?.onDuty} dutyArea={board?.dutyArea} reload={reload} />
+      <div className="line" aria-label="Work queue">
+        <button
+          className={mine ? 'primary' : 'quiet'}
+          aria-pressed={mine}
+          onClick={() => setTab('mine')}
+        >
+          Active assignments{assigned && ` (${assigned.length})`}
+        </button>
+        <button
+          className={mine ? 'quiet' : 'primary'}
+          aria-pressed={!mine}
+          onClick={() => setTab('nearby')}
+        >
+          Available tasks{available && ` (${available.length})`}
+        </button>
+        <Link className="quiet" href="/citizen/report">
+          Report a need
+        </Link>
+      </div>
       {feedback}
       <div className="split">
         <Panel
@@ -77,41 +107,55 @@ export function TaskBoard({ view }: { view: View }) {
             </select>
           </div>
           <div className="stack">
-            {list.map((t, i) => (
-              <button
-                className="taskpick stack"
-                key={t.taskId}
-                aria-pressed={current?.taskId === t.taskId}
-                onClick={() => select(t.taskId)}
-              >
-                <span className="between">
-                  <b>
-                    {i + 1}. {t.title}
-                  </b>
-                  <Tag value={t.priorityLevel} />
-                </span>
-                <span className="between">
-                  <small>
-                    {human(t.taskType)} · {time(t.updatedAt)}
-                  </small>
-                  <Tag value={t.status} />
-                </span>
-              </button>
-            ))}
+            {list.map((t, i) => {
+              const Icon = taskIcons[t.taskType];
+              return (
+                <button
+                  className="taskpick stack"
+                  key={t.taskId}
+                  aria-pressed={current?.taskId === t.taskId}
+                  onClick={() => select(t.taskId)}
+                >
+                  <span className="between">
+                    <b className="line">
+                      <span className={'task-icon ' + t.taskType}>
+                        <Icon aria-hidden="true" size={24} />
+                      </span>
+                      {i + 1}. {t.title}
+                    </b>
+                    <Tag value={t.priorityLevel} />
+                  </span>
+                  <span className="between">
+                    <small>
+                      {human(t.taskType)} · {time(t.updatedAt)}
+                    </small>
+                    <Tag value={t.status} />
+                  </span>
+                </button>
+              );
+            })}
             {data && !list.length && (
               <Empty>
                 {mine ? 'No matching assignments.' : 'No matching tasks.'} Try another area or clear
                 the filters.
               </Empty>
             )}
-            <Link className="link" href={mine ? '/volunteer/tasks' : '/volunteer/assignments'}>
-              {mine ? 'Browse nearby tasks' : 'View my assignments'} →
-            </Link>
           </div>
         </Panel>
         <div ref={details} className="stack">
           {current && (
-            <TaskDetails key={current.taskId + current.status} initial={current} refresh={reload} />
+            <TaskDetails
+              key={current.taskId + current.status}
+              task={current}
+              refresh={reload}
+              openAssignment={async () => {
+                await reload();
+                search('');
+                filter('');
+                pick(current.taskId);
+                setTab('mine');
+              }}
+            />
           )}
         </div>
       </div>
@@ -119,12 +163,65 @@ export function TaskBoard({ view }: { view: View }) {
   );
 }
 
-function TaskDetails({ initial, refresh }: { initial: TaskRecord; refresh: () => Promise<void> }) {
-  const { data: t, feedback, reload } = useData((s) => apiClient.getTask(s, initial.taskId));
-  if (!t) return feedback;
+function DutyControls({
+  available,
+  dutyArea,
+  reload,
+}: {
+  available?: boolean;
+  dutyArea?: string;
+  reload: () => Promise<void>;
+}) {
+  const s = useSession();
+  const { busy, run, feedback } = useSubmission();
+  return (
+    <section className="shiftbar">
+      <div>
+        <small>FIELD VOLUNTEER · {area(dutyArea ?? s.areaId)}</small>
+        <h2>Your shift</h2>
+        <p role="status">
+          {available === undefined
+            ? 'Set your dispatch area in shift preferences.'
+            : available
+              ? 'Available for dispatch'
+              : 'Off duty · existing assignments stay with you'}
+        </p>
+      </div>
+      <div className="line">
+        {available !== undefined && (
+          <button
+            className="quiet"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await relief(s).duty(!available);
+                await reload();
+              })
+            }
+          >
+            {available ? 'Go off duty' : 'Go on duty'}
+          </button>
+        )}
+        <Link className="link" href="/volunteer/profile">
+          Shift preferences
+        </Link>
+      </div>
+      {feedback}
+    </section>
+  );
+}
+
+function TaskDetails({
+  task: t,
+  refresh,
+  openAssignment,
+}: {
+  task: TaskRecord;
+  refresh: () => Promise<void>;
+  openAssignment: () => Promise<void>;
+}) {
   return (
     <div className="stack">
-      {feedback}
       <Panel title={t.title} aside={<Tag value={t.status} />}>
         <div className="stack">
           <b>
@@ -136,15 +233,12 @@ function TaskDetails({ initial, refresh }: { initial: TaskRecord; refresh: () =>
             {human(t.taskType)} · {t.taskId} · {time(t.updatedAt)}
           </small>
           {t.status === 'AVAILABLE' ? (
-            <Claim t={t} refresh={refresh} />
+            <Claim t={t} refresh={refresh} openAssignment={openAssignment} />
           ) : (
             <Assignment
               key={t.status}
               t={t}
-              reload={async () => {
-                await reload();
-                await refresh();
-              }}
+              reload={refresh}
             />
           )}
           <details>
@@ -163,17 +257,18 @@ function TaskDetails({ initial, refresh }: { initial: TaskRecord; refresh: () =>
     </div>
   );
 }
-function Claim({ t, refresh }: { t: TaskRecord; refresh: () => Promise<void> }) {
+function Claim({
+  t,
+  refresh,
+  openAssignment,
+}: {
+  t: TaskRecord;
+  refresh: () => Promise<void>;
+  openAssignment: () => Promise<void>;
+}) {
   const s = useSession(),
     { busy, feedback, run } = useSubmission();
-  const [confirm, set] = useState(false),
-    [accepted, done] = useState(false);
-  if (accepted)
-    return (
-      <Link className="primary" href="/volunteer/assignments">
-        Accepted · Open assignments
-      </Link>
-    );
+  const [confirm, set] = useState(false);
   return (
     <div className="stack">
       {feedback}
@@ -195,7 +290,7 @@ function Claim({ t, refresh }: { t: TaskRecord; refresh: () => Promise<void> }) 
                   const result = await relief(s).accept(t.taskId, true);
                   if (result.assignedVolunteerId !== s.userId || result.status !== 'ACCEPTED')
                     throw Error('Claim not confirmed. Refresh tasks.');
-                  done(true);
+                  await openAssignment();
                 })
               }
             >
@@ -324,7 +419,7 @@ function Assignment({ t, reload }: { t: TaskRecord; reload: () => Promise<void> 
             />
             <small>
               Avoid faces and identifying details.{' '}
-              {s.isDemoAuthMode
+              {s.apiMode === 'mock'
                 ? 'Simulated upload · only a demo reference is submitted.'
                 : 'The image is stored privately for verification.'}
             </small>

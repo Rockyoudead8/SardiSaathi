@@ -1,4 +1,5 @@
 'use client';
+import { PrivatePhoto } from '@/components/shared/PhotoAttachment';
 import {
   useData,
   donations,
@@ -16,10 +17,10 @@ import {
 import { apiClient as api } from '@/lib/api/client';
 import type { ItemCondition } from '@sardisaathi/shared-contracts';
 export default function Donations() {
-  const { s, data, run, busy, feedback } = useData(async (s) => ({
-    items: await donations(s),
-    jobs: canDispatch(s.role) ? await tasks(s) : [],
-  }));
+  const { s, data, run, busy, feedback } = useData(async (s) => {
+    const [items, jobs] = await Promise.all([donations(s), canDispatch(s.role) ? tasks(s) : []]);
+    return { items, jobs };
+  });
   return (
     <fieldset disabled={busy} className="stack">
       {feedback}
@@ -41,6 +42,7 @@ export default function Donations() {
                   )
                   .join(' · ')}
               </strong>
+              <PrivatePhoto url={d.photoUrl} />
               {d.status === 'SUBMITTED' ? (
                 <div className="line">
                   {pickup ? (

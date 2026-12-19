@@ -1,5 +1,5 @@
 export interface VoiceUploadUrlRequest {
-  purpose: 'VOICE_REPORT' | 'TASK_EVIDENCE' | 'DONATION_EVIDENCE';
+  purpose: 'VOICE_REPORT' | 'TASK_EVIDENCE' | 'DONATION_EVIDENCE' | 'REPORT_PHOTO' | 'DONATION_PHOTO';
   contentType: 'audio/webm' | 'audio/wav' | 'audio/mpeg' | 'audio/mp4' | 'image/jpeg' | 'image/png' | 'image/webp';
   contentLengthBytes: number;
   areaId?: string;

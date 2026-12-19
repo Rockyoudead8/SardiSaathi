@@ -37,6 +37,7 @@ describe('Incidents workflow, priority, duplicates, and privacy', () => {
           },
           description: 'Elderly person shivering outdoors without a blanket',
           reporterContactOpsOnly: '+91-9876543210',
+          photoObjectKey: 'evidence/report/2026-12-19/7ae13c4a-cbe8-4b3c-b9a3-1bcfffa40fe7.png',
           language: 'hi',
           sourceChannel: 'VOICE_AGENT',
         },
@@ -65,6 +66,8 @@ describe('Incidents workflow, priority, duplicates, and privacy', () => {
     expect(publicView.incidentId).toBe(created.incidentId);
     expect(publicView.exactLandmarkOpsOnly).toBeUndefined();
     expect(publicView.reporterContactOpsOnly).toBeUndefined();
+    expect(publicView.photoObjectKey).toBeUndefined();
+    expect(publicView.photoUrl).toBeUndefined();
 
     // 3. Invalid tracking token is rejected
     const badTrackRes = await handler(

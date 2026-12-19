@@ -1,17 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import {
-  House,
-  HeartHandshake,
-  MapPin,
-  Gift,
-  Search,
-  ClipboardList,
-  Briefcase,
-  UserRound,
-  ArrowLeft,
-} from 'lucide-react';
+import { House, HeartHandshake, MapPin, Gift, Search, ArrowLeft } from 'lucide-react';
 import { useSession } from '@/lib/auth/session';
 import { ReliefCall } from './ReliefCall';
 
@@ -22,11 +11,18 @@ const citizenLinks = [
   ['track', 'Track status', Search],
   ['rewards', 'SardiPoints', House],
 ] as const;
-const volunteerLinks = [
-  ['tasks', 'Nearby tasks', ClipboardList],
-  ['assignments', 'My assignments', Briefcase],
-  ['profile', 'Availability', UserRound],
-] as const;
+export function CitizenActions() {
+  return (
+    <nav aria-label="Citizen actions" className="actiongrid">
+      {citizenLinks.map(([slug, label, Icon]) => (
+        <Link href={'/citizen/' + slug} key={slug}>
+          <Icon aria-hidden="true" size={24} />
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
 export function ReliefNav({
   volunteer = false,
   children,
@@ -34,9 +30,7 @@ export function ReliefNav({
   volunteer?: boolean;
   children: React.ReactNode;
 }) {
-  const path = usePathname(),
-    s = useSession();
-  const base = volunteer ? '/volunteer/' : '/citizen/';
+  const s = useSession();
   return (
     <div className="stack relief">
       <div className="line">
@@ -44,17 +38,6 @@ export function ReliefNav({
           <ArrowLeft size={16} />
           Home
         </Link>
-        {(volunteer ? volunteerLinks : citizenLinks).map(([slug, label, Icon]) => (
-          <Link
-            key={slug}
-            className={path === base + slug ? 'primary' : 'quiet'}
-            aria-current={path === base + slug ? 'page' : undefined}
-            href={base + slug}
-          >
-            <Icon size={16} />
-            {label}
-          </Link>
-        ))}
       </div>
       {volunteer && (!s.isAuthenticated || s.role !== 'VOLUNTEER') ? (
         <div className="panel stack">
@@ -67,10 +50,11 @@ export function ReliefNav({
         </div>
       ) : (
         <>
+          {!volunteer && children}
           {(volunteer || ['PUBLIC', 'CITIZEN'].includes(s.role)) && (
             <ReliefCall key={[s.userId, s.areaId, s.role].join('/')} volunteer={volunteer} />
           )}
-          {children}
+          {volunteer && children}
         </>
       )}
     </div>

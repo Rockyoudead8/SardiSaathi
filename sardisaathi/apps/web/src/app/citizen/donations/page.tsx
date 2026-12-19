@@ -5,6 +5,8 @@ import { Empty, Panel, human, time, useData } from '@/components/shared/Workspac
 import { Receipt, useSubmission, type ReceiptData } from '@/components/shared/Submission';
 import { apiClient } from '@/lib/api/client';
 import { relief } from '@/lib/api/relief';
+import { usePhotoAttachment } from '@/components/shared/PhotoAttachment';
+import { RewardOffers } from '@/components/shared/RewardOffers';
 
 const categories = {
   BLANKETS: /blanket|kambal|कंबल|कम्बल/i,
@@ -26,6 +28,7 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
     ),
   );
   const submit = useSubmission();
+  const photo = usePhotoAttachment('DONATION_PHOTO');
   const [category, item] = useState<Category | ''>(''),
     [qty, quantity] = useState(''),
     [zone, place] = useState(''),
@@ -77,6 +80,7 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
             {human(method)} · {zone}
           </p>
           {contact && <p>Private contact: {contact}</p>}
+          {photo.preview}
           {submit.feedback}
           <div className="line">
             <button className="quiet" disabled={submit.busy} onClick={() => set(undefined)}>
@@ -85,7 +89,7 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
             <button
               className="primary"
               disabled={submit.busy}
-              onClick={() => submit.run(async () => save(await relief(s).donate(review)))}
+              onClick={() => submit.run(async () => save(await relief(s).donate({ ...review, photoObjectKey: await photo.objectKey() })))}
             >
               Confirm donation
             </button>
@@ -173,12 +177,15 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
             Registration is an offer. A coordinator must arrange collection. Please register one
             category at a time.
           </small>
+          {photo.picker}
+          {photo.preview}
           <button className="primary" disabled={zone.trim().length < 2}>
             Review donation
           </button>
         </form>
       </Panel>
       <div className="stack">
+        <RewardOffers />
         <Panel title="Verified local needs">
           {feedback}
           {data?.map((d) => (

@@ -34,12 +34,24 @@ export interface StoredShelter extends StoreItem {
   isSyntheticDemo?: boolean;
 }
 
-interface StoredInventory extends StoreItem {
+export interface StoredInventory extends StoreItem {
   shelterId: string;
   itemCategory: string;
   quantity: number;
   unit: string;
   updatedAt: string;
+}
+
+export async function readShelterInventories(store: DataStore, shelters: StoredShelter[]) {
+  const inventory = new Map<string, StoredInventory[]>();
+  // Bound concurrent DynamoDB queries even for an area with many shelters.
+  const batchSize = 8;
+  for (let offset = 0; offset < shelters.length; offset += batchSize) {
+    await Promise.all(shelters.slice(offset, offset + batchSize).map(async ({ shelterId }) => {
+      inventory.set(shelterId, await store.queryByPk<StoredInventory>(`SHELTER#${shelterId}`, 'INVENTORY#'));
+    }));
+  }
+  return inventory;
 }
 
 function toPublicShelter(item: StoredShelter): ShelterPublicView {
@@ -81,7 +93,7 @@ export class SheltersService {
     recommendations?: ShelterRecommendation[];
   }> {
     const isOps =
-      auth.isAuthenticated && ['ADMIN', 'NGO', 'SHELTER_OPERATOR', 'VOLUNTEER'].includes(auth.role);
+      auth.isAuthenticated && ['ADMIN', 'NGO', 'VOLUNTEER'].includes(auth.role);
 
     const rawShelters = query?.areaId
       ? await this.store.queryGsi<StoredShelter>('GSI3', `AREA#${query.areaId}#SHELTER`)
@@ -92,13 +104,11 @@ export class SheltersService {
       : rawShelters.filter((s) => s.verified && s.operatingStatus !== 'CLOSED');
 
     const shelters: Array<ShelterPublicView | ShelterOperationalView> = [];
+    const inventories = isOps ? await readShelterInventories(this.store, visible) : undefined;
     for (const s of visible) {
       const pub = toPublicShelter(s);
-      if (isOps) {
-        const invItems = await this.store.queryByPk<StoredInventory>(
-          `SHELTER#${s.shelterId}`,
-          'INVENTORY#',
-        );
+      if (inventories) {
+        const invItems = inventories.get(s.shelterId) ?? [];
         const staleCutoffMs = Date.now() - this.config.staleInventoryHours * 3600 * 1000;
         const inventory: ShelterInventoryItem[] = invItems.map((i) => ({
           itemCategory: i.itemCategory,
@@ -131,7 +141,7 @@ export class SheltersService {
     req: CreateShelterRequest,
     auth: AuthContext,
   ): Promise<ShelterOperationalView> {
-    requireRole(auth, ['ADMIN', 'NGO', 'SHELTER_OPERATOR']);
+    requireRole(auth, ['ADMIN', 'NGO']);
 
     const occupied = req.occupiedBeds ?? 0;
     if (occupied > req.capacityBeds || req.capacityBeds < 0 || occupied < 0) {
@@ -199,7 +209,7 @@ export class SheltersService {
     req: UpdateShelterRequest,
     auth: AuthContext,
   ): Promise<ShelterPublicView> {
-    requireRole(auth, ['ADMIN', 'NGO', 'SHELTER_OPERATOR']);
+    requireRole(auth, ['ADMIN', 'NGO']);
 
     if (req.verified !== undefined && !['ADMIN', 'NGO'].includes(auth.role)) {
       throw Errors.forbidden('Only Admin/NGO can verify a shelter');
@@ -254,7 +264,7 @@ export class SheltersService {
     req: UpdateShelterInventoryRequest,
     auth: AuthContext,
   ): Promise<ShelterInventoryItem> {
-    requireRole(auth, ['ADMIN', 'NGO', 'SHELTER_OPERATOR']);
+    requireRole(auth, ['ADMIN', 'NGO']);
 
     const shelter = await this.store.get<StoredShelter>(`SHELTER#${shelterId}`, 'PROFILE');
     if (!shelter) {
@@ -379,7 +389,7 @@ export class SheltersService {
     req: CreateShelterReservationRequest,
     auth: AuthContext,
   ): Promise<ShelterReservation> {
-    requireRole(auth, ['ADMIN', 'NGO', 'VOLUNTEER', 'SHELTER_OPERATOR']);
+    requireRole(auth, ['ADMIN', 'NGO', 'VOLUNTEER']);
 
     if (!Number.isInteger(req.bedsRequested) || req.bedsRequested <= 0) {
       throw Errors.validation('bedsRequested must be a positive integer');

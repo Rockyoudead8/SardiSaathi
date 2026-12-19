@@ -8,7 +8,7 @@ Use Node.js 22 and npm. From the folder with this README, run
 
 ```sh
 npm ci
-npm run dev
+npm run demo
 ```
 
 Open [the app](http://127.0.0.1:3000/) and select **Admin** in the demo role menu. Keep **North Delhi** selected to see seeded records. No AWS credentials or environment file are required. The local HTTP API runs at `http://127.0.0.1:4000`. It uses the same handlers as Lambda with an in-memory store. Restarting the backend resets all demo changes. Use synthetic data only.
@@ -17,11 +17,13 @@ Weather comes from Open-Meteo when available. Leaflet loads OpenStreetMap tiles 
 
 [Desktop overview](docs/screenshots/overview.png) · [Mobile overview](docs/screenshots/mobile.png) · [Public home](docs/screenshots/public.png)
 
+`npm run demo` builds the pages before serving them, avoiding first-click compilation. To restart that same local build without compiling again, use `npm run demo:start`. After editing the app, run `npm run demo` to refresh the build, or use `npm run dev` for Turbopack hot reload. The launchers use the same ports; run one at a time.
+
 ## Demo walkthrough
 
 1. From the public or Citizen home choose **Report a need**. Try “बाहर एक बुजुर्ग को कंबल चाहिए” with Hindi speech or type it and select **Suggest needs from description**. Enter a general location and count, review and confirm. Copy both receipt values before leaving. Under **Track status**, paste both into Reference or enter them separately.
 2. Use **Home** before switching roles, or use separate tabs for each role. As Admin, open **Incidents**, find the new report by ID and click **Verify report**. Add instructions and publish the task. Inspect **Dispatch** to see the available task.
-3. As Volunteer open **Volunteer tasks**, choose the task, **Accept task** and **Confirm acceptance**. Open assignments, start the task, record supplies and attach a synthetic photo. The local demo records a simulated reference only. Return as Admin to review the evidence and verify resolution. Check the citizen tracking status again. If blocked, request reassignment instead; the coordinator cancels and redispatches.
+3. As Volunteer, mark yourself on duty and open **Available tasks** on the shift board. Choose a task, confirm acceptance, then open the assignment, start it and attach a synthetic photo. Return as Admin to review the evidence. Report, donation and evidence images use expiring links; the local API holds photos in memory until restart. The browser-only mock records a reference only.
 4. Open **Shelters** to update capacity or adjust stock. A negative quantity removes supplies. Add a reason for the audit log.
 5. As Citizen register two new blankets for pickup. As Admin, publish the pickup under **Donations**. As Volunteer, accept, start and record physical handover at the collection point. Submit evidence for task review. As Admin verify actual quantities and condition in **Donations**. Check **SardiPoints** as Citizen for the credit and simulated rewards. Anonymous donations earn no points.
 6. **Analytics** shows recent reports by day and priority, resource gaps, verified activity and a situation summary. Switch to East Delhi for an empty queue.

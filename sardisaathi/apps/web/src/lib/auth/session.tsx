@@ -37,7 +37,6 @@ const DEMO_USERS: Record<UserRole, { userId?: string; displayName: string }> = {
   PUBLIC: { displayName: 'Public Visitor' },
   CITIZEN: { userId: 'citizen-demo-1', displayName: 'Meera (Demo Citizen)' },
   VOLUNTEER: { userId: 'vol-demo-1', displayName: 'Aarav (Demo Volunteer)' },
-  SHELTER_OPERATOR: { userId: 'shelter-op-1', displayName: 'Shelter Operator (Demo)' },
   NGO: { userId: 'ngo-demo-1', displayName: 'Relief NGO Coordinator (Demo)' },
   ADMIN: { userId: 'admin-demo-1', displayName: 'Operations Admin (Demo)' },
 };

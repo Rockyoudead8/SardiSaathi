@@ -6,7 +6,7 @@ import { enforcePublicRateLimit, getRouteKey, handleError, jsonResponse, parseJs
 import { getDefaultRuntime, type BackendRuntime } from './runtime.js';
 
 const uploadUrlSchema = z.object({
-  purpose: z.enum(['VOICE_REPORT', 'TASK_EVIDENCE', 'DONATION_EVIDENCE']),
+  purpose: z.enum(['VOICE_REPORT', 'TASK_EVIDENCE', 'DONATION_EVIDENCE', 'REPORT_PHOTO', 'DONATION_PHOTO']),
   contentType: z.enum([
     'audio/webm',
     'audio/wav',

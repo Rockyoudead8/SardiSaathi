@@ -19,6 +19,7 @@ describe('Operational workflows', () => {
     await seedDemoData(store);
     await seedOperations(r);
     const service = r.volunteersTasks;
+    const initialLoad = (await store.get('VOLUNTEER#vol-demo-1', 'PROFILE'))?.activeTaskCount;
     const report = (await r.incidents.listIncidents(admin)).find((i) => i.status === 'REPORTED')!;
     const id = report.incidentId;
     const publish = () =>
@@ -54,14 +55,14 @@ describe('Operational workflows', () => {
     );
     await r.incidents.updateStatus(id, { status: 'RESOLVED' }, admin);
     expect((await service.getTask(task.taskId, admin)).status).toBe('COMPLETED');
-    expect((await store.get('VOLUNTEER#vol-demo-1', 'PROFILE'))?.activeTaskCount).toBe(0);
+    expect((await store.get('VOLUNTEER#vol-demo-1', 'PROFILE'))?.activeTaskCount).toBe(initialLoad);
   });
   it('releases cancelled dispatch for a different volunteer', async () => {
     const { runtime: r, store } = createTestContext();
     await seedDemoData(store);
     await seedOperations(r);
     const service = r.volunteersTasks,
-      task = (await service.listNearbyTasks(vol, areaId))[0]!;
+      task = (await service.listNearbyTasks(vol, areaId)).find(t => t.status === 'AVAILABLE' && t.incidentId)!;
     await service.acceptTask(task.taskId, { explicitConfirmation: true }, vol);
     await service.updateTaskStatus(task.taskId, { status: 'REASSIGNMENT_REQUESTED' }, vol);
     await service.updateTaskStatus(task.taskId, { status: 'CANCELLED' }, admin);
