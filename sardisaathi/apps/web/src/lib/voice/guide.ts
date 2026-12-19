@@ -37,5 +37,8 @@ export function spokenCount(text: string) {
     /^(five|paanch|पांच|पाँच)$/i,
   ];
   const value = text.trim().replace(/[.,!?।]$/, '').replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x966));
-  return /^\d{1,3}$/.test(value) ? Number(value) : words.findIndex((w) => w.test(value)) + 1;
+  const more: Record<string, number> = { six: 6, chhe: 6, छह: 6, seven: 7, saat: 7, सात: 7,
+    eight: 8, aath: 8, आठ: 8, nine: 9, nau: 9, नौ: 9, ten: 10, das: 10, दस: 10,
+    eleven: 11, ग्यारह: 11, twelve: 12, बारह: 12, twenty: 20, बीस: 20 };
+  return /^\d{1,4}$/.test(value) ? Number(value) : more[value.toLowerCase()] ?? words.findIndex((w) => w.test(value)) + 1;
 }

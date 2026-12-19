@@ -24,7 +24,9 @@ class ReliefConversation:
             use app_owned_context.language even if the caller mixes languages. Respond in at most two short spoken sentences, unless
             an immediate safety instruction needs more.
 
-            When nextQuestion is set, acknowledge a concrete detail and ask for exactly that field.
+            Ask only the pendingQuestion recorded by the application. Never add an
+            invitation, confirmation or item example to a completed answer. Previous
+            choices and reads are not evidence of a new request or current availability.
             The workflow result is the factual basis for this turn; do not ask the caller to choose a
             workflow again. Never reinterpret an approval, refusal or backend outcome.
             Call the available read tools for current shelters, task queues, donations demand,
@@ -85,8 +87,24 @@ class ReliefConversation:
             return await self._request(read, "latest_status", kind=kind,
                                       reference=reference or None)
 
+        @tool
+        async def read_area_volunteer_activity():
+            """Read the public area count of volunteers on duty or assigned, not identities or ETA."""
+            return await self._request(read, "activity")
+
+        @tool
+        async def read_points_history():
+            """Read recent changes to the signed-in caller's points."""
+            return await self._request(read, "ledger")
+
+        @tool
+        async def read_demo_offers():
+            """Read the current simulated offers. They are not redeemable."""
+            return await self._request(read, "catalogue")
+
         return [search_verified_shelters, read_supply_demand, read_points_balance,
-                read_current_weather, track_latest_submission]
+                read_current_weather, track_latest_submission, read_area_volunteer_activity,
+                read_points_history, read_demo_offers]
 
     def _volunteer_tools(self, read):
         @tool
@@ -99,7 +117,12 @@ class ReliefConversation:
             """Read the authenticated volunteer's own active assignments."""
             return await self._request(read, "my_assignments")
 
-        return [read_available_tasks, read_my_assignments]
+        @tool
+        async def read_my_duty():
+            """Read the caller's own shift status. Null means no status is available."""
+            return await self._request(read, "duty")
+
+        return [read_available_tasks, read_my_assignments, read_my_duty]
 
     async def respond(self, input_data) -> AsyncIterator[str]:
         self.agent.messages.clear()  # App sends the bounded authoritative context for this turn.

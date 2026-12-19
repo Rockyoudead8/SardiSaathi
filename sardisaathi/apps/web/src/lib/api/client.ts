@@ -30,6 +30,7 @@ import type {
 } from '@sardisaathi/shared-contracts';
 import { DEMO_DONATION_DEMAND_FIXTURE } from '@sardisaathi/shared-contracts';
 import type { SessionState } from '../auth/session';
+import { isTraceId, voiceEvent } from '../voice/diagnostics';
 import {
   MOCK_DONATIONS,
   MOCK_INCIDENTS,
@@ -83,7 +84,10 @@ export async function requestJson<T>(
   session: SessionState,
   init?: RequestInit,
 ): Promise<T> {
-  const res = await fetch(`${getBaseUrl()}${path}`, {
+  const trace = session.voiceTurnId;
+  const started = performance.now();
+  const traceQuery = isTraceId(trace) ? `${path.includes('?') ? '&' : '?'}voiceTurn=${trace}` : '';
+  const res = await fetch(`${getBaseUrl()}${path}${traceQuery}`, {
     signal: AbortSignal.timeout(15000),
     ...init,
     headers: {
@@ -92,7 +96,11 @@ export async function requestJson<T>(
       ...(init?.headers as Record<string, string> | undefined),
     },
     cache: 'no-store',
+  }).catch((error: unknown) => {
+    voiceEvent(trace, 'backend', 'network_error', Math.round(performance.now() - started));
+    throw error;
   });
+  voiceEvent(trace, 'backend', String(res.status), Math.round(performance.now() - started));
 
   if (!res.ok) {
     let code = 'HTTP_ERROR';

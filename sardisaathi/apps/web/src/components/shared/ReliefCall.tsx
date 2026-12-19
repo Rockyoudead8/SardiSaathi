@@ -6,10 +6,13 @@ import type { Room } from 'livekit-client';
 import { Check, ChevronDown, Mic, MicOff, Pencil, Phone, PhoneOff, Volume2, X } from 'lucide-react';
 import { AREA_OPTIONS, useSession } from '@/lib/auth/session';
 import { Dialogue, parseHint, requestedLanguage, type Answer, type Draft, type Hint } from '@/lib/voice/dialogue';
+import { dutyCommand } from '@/lib/voice/operations';
+import { isCompound } from '@/lib/voice/planner';
+import { voiceEvent } from '@/lib/voice/diagnostics';
 import { Receipt, type ReceiptData } from './Submission';
 import { human, Tag, time } from './Workspace';
 import type { Language } from '@/lib/voice/speech';
-import { caption } from '@/lib/voice/transcript';
+import { captionStream } from '@/lib/voice/transcript';
 import { conversationIntent } from '@/lib/voice/conversation';
 
 type Phase =
@@ -274,6 +277,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
   }
   function respond(d: Dialogue, result: Answer, text?: string) {
     if (active.current !== d) return;
+    voiceEvent(d.context().turnId, 'ui', result.failed ? 'show_error' : 'show_response');
     if (result.languageChange) setLanguage(result.languageChange);
     setLast(previous => result.conversational ? {
       ...result, shelters: previous?.shelters, tasks: previous?.tasks, status: previous?.status,
@@ -310,15 +314,20 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
     setMessage('');
     try {
       const result = await d.turn(text.trim(), hint, turnId, version, turnId ? 'voice' : 'text');
-      if (!result.say) return JSON.stringify({ say: '', authoritative: true });
+      if (!result.say || active.current !== d) return JSON.stringify({ say: '', authoritative: true });
       respond(d, result, text.trim());
+      const state = d.context();
+      const kind = state.lastPlan[0]?.kind;
       return JSON.stringify({
+        outcome: result.failed ? 'failed' : result.pending ? 'review' : state.recoveredRead ? 'recovered_read' :
+          kind === 'read' || kind === 'clarify' || kind === 'answer' ? kind : 'handled',
         say: result.say,
         pending: !!result.pending,
         failed: !!result.failed,
         receipt: !!result.receipt,
-        version: d.context().version,
-        language: d.context().language,
+        version: state.version,
+        turnId: state.turnId,
+        language: state.language,
         authoritative: !!(result.conversational || result.languageChange || result.workflowQuestion || result.link || result.tasks || result.shelters || result.danger || result.audioHelp ||
           result.evidence || result.completed || result.failed || hint?.intent === 'outside' ||
           (turnId && d.context().turnId !== turnId)),
@@ -380,6 +389,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
       const { Room, RoomEvent, Track } = await import('livekit-client');
       if (serial.current !== generation) return;
       const r = new Room();
+      const receiveCaption = captionStream();
       let receivedAudio = false;
       room.current = r;
       const isCurrent = () => room.current === r;
@@ -423,15 +433,25 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
           return JSON.stringify({ say: d.opening().slice(0, 600) });
         const context = d.context(path.current);
         // LiveKit RPC has a 15 KiB payload limit. Bound by bytes for Devanagari too.
-        while (context.recent.length > 1 && new TextEncoder().encode(JSON.stringify(context)).length > 14500)
-          context.recent.shift();
         const utterance = typeof request.utterance === 'string' ? request.utterance.slice(0, 1000) : '';
-        return JSON.stringify({ ...context, requestedLanguage: requestedLanguage(utterance),
-          conversationIntent: conversationIntent(utterance) });
+        const snapshot = { ...context, protocol: 2, requestedLanguage: requestedLanguage(utterance),
+          conversationIntent: isCompound(utterance) ? undefined :
+            conversationIntent(utterance) ??
+            (volunteer && dutyCommand(utterance) !== undefined ? 'duty' : undefined) };
+        const size = () => new TextEncoder().encode(JSON.stringify(snapshot)).length;
+        while (snapshot.recent.length > 1 && size() > 14500) snapshot.recent.shift();
+        if (size() > 14500) snapshot.recent = [];
+        if (size() > 14500) throw Error('Conversation context exceeds RPC limit');
+        return JSON.stringify(snapshot);
       });
       r.localParticipant.registerRpcMethod('sardi.turn', async (data) => {
         verify(data.callerIdentity);
         const body = JSON.parse(data.payload);
+        if (body.protocol !== 2) {
+          const say = 'Voice worker update required. Restart the worker or use text.';
+          setMessage(say);
+          return JSON.stringify({say, authoritative:true, failed:true, outcome:'failed'});
+        }
         if (typeof body.text !== 'string' || body.text.length > 1000 ||
             typeof body.turnId !== 'string' || !/^[\w-]{1,128}$/.test(body.turnId) ||
             body.sessionId !== d.context().sessionId || !Number.isInteger(body.version))
@@ -452,6 +472,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
       r.on(RoomEvent.AudioPlaybackStatusChanged, () => {
         if (isCurrent()) {
           const blocked = !r.canPlaybackAudio;
+          voiceEvent(d.context().turnId, 'playback', blocked ? 'blocked' : 'enabled');
           setSoundBlocked(blocked);
           if (blocked) setMessage('The browser is blocking audio. Choose Enable sound or continue by text.');
         }
@@ -472,7 +493,8 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
         if (isCurrent() && participant?.identity === r.localParticipant.identity) {
           const segment = segments.at(-1);
           if (!segment) return;
-          const event = caption(d.context().sessionId, segment);
+          const event = receiveCaption(d.context().sessionId, segment);
+          if (!event) return;
           setPartial(event.kind === 'partial');
           setTranscript(event.text);
         }
@@ -639,14 +661,16 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
                   <b>
                     {mode === 'text' && ['listening', 'speaking', 'connecting'].includes(phase)
                       ? 'Ready for your reply'
-                       : muted && phase === 'listening' ? 'Microphone muted' : partial && transcript ? 'Transcribing…' : phaseText[phase]}
+                        : muted && phase === 'listening' ? 'Microphone muted'
+                          : partial && transcript ? 'Transcribing…'
+                            : phase === 'lookup-error' && last?.interpretationFailure ? 'Voice answer unavailable' : phaseText[phase]}
                   </b>
                   <small>
                     {mode === 'voice'
                       ? muted
                         ? 'Microphone muted'
                          : phase === 'connecting' ? 'Waiting for the voice service' : 'Voice conversation'
-                      : 'Text conversation · same conversation context'}
+                      : 'Text mode · offline interpretation · same draft'}
                   </small>
                 </div>
               </div>
@@ -722,9 +746,11 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
               )}
               {last?.failed && (
                 <div className={`notice ${last.writeFailed ? 'danger' : ''}`} role="alert">
-                  <b>{last.writeFailed ? 'Action not confirmed' : 'Information unavailable'}</b>
+                  <b>{last.writeFailed ? 'Action not confirmed'
+                    : last.interpretationFailure ? 'Voice answer unavailable' : 'Information unavailable'}</b>
                   <p>{last.writeFailed
                     ? 'Check the record before retrying. Do not send it again blindly.'
+                    : last.interpretationFailure ? last.say
                     : 'Nothing was submitted. Your draft is still here; try the question again.'}</p>
                   {!last.writeFailed && !volunteer && ['report', 'donate'].includes(active.current?.context().workflow || '') && (
                     <button className="quiet" type="button" disabled={busy}

@@ -40,6 +40,8 @@ Use a configured area ID such as `delhi-north-demo`. Weather measurements can be
 
 ## 2. Incidents
 
+Voice-originated requests may carry an optional `voiceTurn` UUID query parameter for diagnostic correlation with a backend request ID. It does not affect identity, scope, record selection, caching policy or idempotency.
+
 | Method | Path | Purpose | Access |
 |---|---|---|---|
 | POST | `/incidents` | Create incident; returns `incidentId`, `trackingToken`, deterministic priority & duplicate flags | Public (rate-limited) / Authenticated |

@@ -1,4 +1,5 @@
 'use client';
+import { shelterHelp } from '@/lib/shelter-help';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Panel, time, Tag, useData, Empty } from '@/components/shared/Workspace';
@@ -106,7 +107,7 @@ export default function Shelters() {
             <Empty>No open shelters match. Choose another area above or request help here.</Empty>
             <div className="line">
               {(search || beds !== '1') && <button className="quiet" onClick={() => { set('1'); filter(''); }}>Clear filters</button>}
-              <Link className="quiet" href="/citizen/report">Request shelter help</Link>
+               <Link className="quiet" href={shelterHelp.href}>{shelterHelp.label}</Link>
             </div>
           </div>
         )}

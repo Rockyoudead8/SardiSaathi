@@ -24,6 +24,10 @@
     "test:relief": "node tests/relief.mjs",
     "test:speech": "tsx --tsconfig apps/web/tsconfig.json tests/speech.mjs",
     "test:dialogue": "tsx --tsconfig apps/web/tsconfig.json tests/dialogue.cjs",
+    "test:voice-eval": "tsx --tsconfig apps/web/tsconfig.json tests/voice-eval.cjs",
+    "test:voice-policy": "tsx --tsconfig apps/web/tsconfig.json tests/voice-policy.cjs",
+    "test:voice-local": "tsx --tsconfig apps/web/tsconfig.json tests/voice-local.cjs",
+    "test:voice-panel": "node tests/voice-panel.mjs",
     "lint": "npm -w @sardisaathi/web run lint",
     "test": "npm --workspace @sardisaathi/backend run test",
     "build": "npm --workspace @sardisaathi/shared-contracts run build && npm --workspace @sardisaathi/backend run build && npm --workspace @sardisaathi/web run build"

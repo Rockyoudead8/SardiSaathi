@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { AccessToken, RoomConfiguration, RoomAgentDispatch, TrackSource } from 'livekit-server-sdk';
-const issued = new Map<string, number>();
+const ticketWindowMs = 60_000;
+const perIdentityLimit = 3;
+const totalLimit = 12;
+const issued: { identity: string; at: number }[] = [];
 export async function POST(req: Request) {
   const { LIVEKIT_URL: url, LIVEKIT_API_KEY: key, LIVEKIT_API_SECRET: secret } = process.env;
   if (!url || !key || !secret)
@@ -59,14 +62,22 @@ export async function POST(req: Request) {
     );
   }
   const now = Date.now();
-  for (const [id, time] of issued) if (now - time > 60000) issued.delete(id);
-  if (issued.has(identity) || issued.size >= 12)
+  while (issued.length && now - issued[0].at >= ticketWindowMs) issued.shift();
+  const own = issued.filter(ticket => ticket.identity === identity);
+  const blockedUntil = Math.max(
+    own.length >= perIdentityLimit ? own[0].at + ticketWindowMs : now,
+    issued.length >= totalLimit ? issued[0].at + ticketWindowMs : now,
+  );
+  if (blockedUntil > now) {
+    const seconds = Math.ceil((blockedUntil - now) / 1000);
     return Response.json(
-      { error: 'Please wait a minute before starting another live session.' },
-      { status: 429 },
+      { error: `Please wait ${seconds} seconds before starting another live session.` },
+      { status: 429, headers: { 'Cache-Control': 'no-store', 'Retry-After': String(seconds) } },
     );
-  issued.set(identity, now);
+  }
+  issued.push({ identity, at: now });
   const participant = `caller-${randomUUID()}`;
+  const callTrace = randomUUID();
   const room = `sardi-${randomUUID()}`;
   const token = new AccessToken(key, secret, { identity: participant, ttl: '2m' });
   token.addGrant({
@@ -85,10 +96,11 @@ export async function POST(req: Request) {
     agents: [
       new RoomAgentDispatch({
         agentName: 'sardisaathi',
-        metadata: JSON.stringify({ participant, mode: body.mode, language: body.language }),
+        metadata: JSON.stringify({ participant, callTrace, mode: body.mode, language: body.language }),
       }),
     ],
   });
+  console.info('voice_session_ticket', { callTrace, mode: body.mode });
   return Response.json(
     { url, token: await token.toJwt() },
     { headers: { 'Cache-Control': 'no-store' } },

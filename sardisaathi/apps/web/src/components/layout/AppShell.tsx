@@ -116,14 +116,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </select>
                   <ChevronDown size={15} />
                 </label>
-                {(r === 'PUBLIC' || r === 'CITIZEN') && (
-                  <button
-                    className="link"
-                    onClick={() => (r === 'PUBLIC' ? s.switchDemoSession('CITIZEN') : s.signOut())}
-                  >
-                    {r === 'PUBLIC' ? 'Demo sign in' : 'Sign out'}
-                  </button>
-                )}
+                <button
+                  className="link"
+                  onClick={() => (r === 'PUBLIC' ? s.switchDemoSession('CITIZEN') : s.signOut())}
+                >
+                  {r === 'PUBLIC' ? 'Demo sign in' : 'Sign out'}
+                </button>
               </>
             ) : s.isAuthenticated ? (
               <button className="quiet" onClick={s.signOut}>

@@ -1,5 +1,43 @@
 # SardiSaathi implementation status
 
+## Native Gemini evaluation — 20 December 2026
+
+- [x] Keep demo role and selected area across reloads in the same tab. Verified Volunteer reload and sign-out in Chrome.
+
+- [x] Resolve Seva task names and ordinals against the displayed list and verify the selected task by ID before review. Preserve the list on ambiguous detail requests.
+
+- [x] Seva duty writes carry a typed on/off target and require confirmation. Verify both directions, readback and conflicting directions using the disposable local API.
+
+- [x] Supply role-specific capability descriptions and current topic to Gemini. Route citizen shelter assistance through the reviewed incident workflow; no reservation is created.
+
+- [x] Distinguish interpretation, provider, timeout and quota failures from relief API lookup errors in the voice panel.
+
+- [x] Permit immediate voice → text → voice reconnects within a bounded ticket burst. Verified ticket issuance, throttling and expiry with a synthetic clock.
+
+- [x] Allow Gemini to return direct conversational answers in AUTO mode, with function proposals on a separate lane. Verify using Python and browser-policy fixtures; live quality remains unmeasured for `gemini-tools-2`.
+
+- [x] Implement native function declarations and sanitized provider diagnostics. Compare 16 synthetic turns: 11 exact routes; both shelter queries passed. Keep Gemini inactive under the agreed gate.
+- [ ] Address missing source clauses on multi-call turns while preserving refusal coverage. Recheck routing and transport reliability before activation.
+
+## Voice reliability — 19 December 2026
+
+- [x] Protocol 2 and `relief-8`: role-scoped tool catalog, transcript binding, read-only recovery, version checks and separate reasoning provider configuration. See `LLM_MODEL_EVALUATION.md`.
+- [ ] Verify current worker with real multilingual speech and measure provider quota headroom before demo.
+
+- [x] `relief-7`: conversational voice answers with contextual memory, read-only combinations, review suspension and local read recovery. See `VOICE_AGENT_ARCHITECTURE.md`.
+- [ ] Verify `relief-7` routing, wording, latency and real microphone follow-ups for both roles with approved live inference.
+
+- [x] Context pass: Evon `relief-6`, one live interpretation, guarded field corrections, ordinal refresh and stale reply checks. Offline and seeded backend tests documented in `LLM_MODEL_EVALUATION.md`.
+- [ ] Before live acceptance, drain calls, restart the worker and verify its prompt revision. Prior live measurements are for older prompts.
+
+- [x] Reproduce conversation failures, distinguish questions/choices/reviews, validate proposed capabilities and quoted details, exercise generated regressions and isolated HTTP writes. See `VOICE_AGENT_ARCHITECTURE.md`.
+- [x] Check Gnani live interpretation and synthetic English speech over LiveKit. See `LLM_MODEL_EVALUATION.md` for measured limitations.
+- [ ] Run live model comparison, human Hindi/Hinglish audio review, interruption/reconnection tests and staging concurrency checks before rollout. API gaps are in `VOICE_AGENT_CAPABILITY_MATRIX.md`.
+
+- Shared voice turn planning, scoped read capabilities, paused drafts, turn diagnostics and generated evaluations: see `VOICE_AGENT_SYSTEM_AUDIT.md` and run `npm run test:voice-eval`. Live semantic accuracy and physical-device interruption still require human evaluation.
+
+- Saathi/Seva: immediate-danger instructions, citizen area-level volunteer activity and simulated rewards, volunteer duty review, next-task selection and pickup-issue reassignment now use the shared dialogue. Physical-device and live multilingual voice acceptance remain open; see `VOICE_AGENT_AUDIT.md`.
+
 - Citizen maps group active volunteers by approximate neighbourhood; volunteer maps group verified requests awaiting assistance. Both show unmapped records in the area total.
 
 - Citizen home offers four public tasks: find shelter, request help, donate, and track. Verified requests lead the donation form. Receipts can fetch status in place; returning citizens can paste both private receipt values into tracking. Tracking distinguishes offered quantities from verified receipt.
