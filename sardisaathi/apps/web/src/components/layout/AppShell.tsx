@@ -4,12 +4,6 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
 import {
   Snowflake,
-  LayoutDashboard,
-  TriangleAlert,
-  House,
-  Gift,
-  Users,
-  ChartNoAxesCombined,
   MapPin,
   ChevronDown,
   RefreshCw,
@@ -17,16 +11,28 @@ import {
   X,
 } from 'lucide-react';
 import { AREA_OPTIONS, useSession } from '@/lib/auth/session';
+import { NavigationDrawer } from './NavigationDrawer';
+import { Snowfall } from './Snowfall';
+import { HeroFrost } from './HeroFrost';
 import type { UserRole } from '@sardisaathi/shared-contracts';
 
-const nav = [
-  ['', 'Overview', LayoutDashboard],
-  ['incidents', 'Incidents', TriangleAlert],
-  ['shelters', 'Shelters', House],
-  ['donations', 'Donations', Gift],
-  ['volunteers', 'Dispatch', Users],
-  ['analytics', 'Analytics', ChartNoAxesCombined],
+const adminLinks = [
+  ['/', 'Overview'],
+  ['/admin/incidents', 'Incidents'],
+  ['/admin/shelters', 'Shelters'],
+  ['/admin/donations', 'Donations'],
+  ['/admin/volunteers', 'Dispatch'],
+  ['/admin/analytics', 'Analytics'],
 ] as const;
+
+const citizenServices = [
+  ['/citizen/report', 'Report a need'],
+  ['/citizen/shelters', 'Find shelter'],
+  ['/citizen/donations', 'Donate supplies'],
+  ['/citizen/track', 'Track status'],
+  ['/citizen/rewards', 'SardiPoints'],
+] as const;
+
 const roles: Record<UserRole, string> = {
   PUBLIC: 'Citizen',
   CITIZEN: 'Citizen',
@@ -49,58 +55,47 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     [busy, setBusy] = useState(false),
     [rev, refresh] = useState(0);
   const ops = r === 'ADMIN' || r === 'NGO';
+  const citizen = r === 'PUBLIC' || r === 'CITIZEN';
   const page = path.split('/')[2] || '';
+  const adminSection = adminLinks.find(([href]) => href === (page ? '/admin/' + page : '/'));
   const title = path.startsWith('/citizen')
-    ? ({
-        report: 'Report a need',
-        shelters: 'Find shelter',
-        donations: 'Donate supplies',
-        track: 'Track status',
-        rewards: 'SardiPoints',
-      }[page] ?? 'Citizen services')
+    ? (citizenServices.find(([href]) => href === path)?.[1] ?? 'Citizen services')
     : path.startsWith('/volunteer')
       ? 'Volunteer workspace'
       : page === 'incidents' && path.split('/')[3]
         ? 'Incident review'
         : page
-          ? nav.find((n) => n[0] === page)?.[1]
+          ? adminSection?.[1]
           : ops
             ? 'Response overview'
             : r === 'VOLUNTEER'
               ? 'Volunteer shift'
               : 'Cold wave overview';
   const blocked =
-    path.startsWith('/admin') && (!ops || !nav.some((n) => n[0] === page));
+    path.startsWith('/admin') && (!ops || !adminSection);
   return (
     <>
+      <a href="#main-content" className="primary skip-link">Skip to content</a>
       <header className="top">
         <div className="wrap bar">
-          <Link href="/" className="brand">
-            <span>
-              <Snowflake size={23} />
-            </span>
-            SardiSaathi
-          </Link>
-          {ops && (
-            <nav>
-              {nav.map(([key, label, Icon]) => (
-                <Link
-                  key={key}
-                  aria-current={key === page ? 'page' : undefined}
-                  href={key ? '/admin/' + key : '/'}
-                >
-                  <Icon size={17} />
-                  {label}
-                </Link>
-              ))}
-            </nav>
-          )}
+          <div className="brand-group">
+            {citizen && <NavigationDrawer key="citizen" label="Citizen services" links={citizenServices} />}
+            {ops && <NavigationDrawer key="admin" label="Admin navigation" links={adminLinks} />}
+            <Link href="/" className="brand">
+              <span>
+                <Snowflake size={23} />
+              </span>
+              SardiSaathi
+            </Link>
+          </div>
           <div className="account">
+            <div className="account-snow">
+              {s.isDemoAuthMode && <span className="demo">Demo data</span>}
+              <Snowfall />
+            </div>
             {s.isDemoAuthMode ? (
               <>
-                <span className="demo">Demo data</span>
-                <label className="selectwrap">
-                  <span className="avatar">{roles[r].slice(0, 2)}</span>
+                <label className="selectwrap role-select">
                   <select
                     aria-label="Demo role"
                     value={r === 'PUBLIC' ? 'CITIZEN' : r === 'NGO' ? 'ADMIN' : r}
@@ -116,7 +111,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </select>
                   <ChevronDown size={15} />
                 </label>
-                {(r === 'PUBLIC' || r === 'CITIZEN') && (
+                {citizen && (
                   <button
                     className="link"
                     onClick={() => (r === 'PUBLIC' ? s.switchDemoSession('CITIZEN') : s.signOut())}
@@ -176,9 +171,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </form>
       </dialog>
-      <main className="wrap">
-        <div className="heading">
-          <h1>{title}</h1>
+      <main id="main-content" tabIndex={-1} className="wrap">
+        <div className={path === '/' ? 'heading heading-home' : 'heading'}>
+          {path === '/' && <HeroFrost />}
+          <div className="heading-title">
+            <h1>{title}</h1>
+            {path === '/' && <p className="display-title" aria-hidden="true">SardiSaathi</p>}
+          </div>
           <div className="line">
             <label className="selectwrap area">
               <MapPin size={16} />

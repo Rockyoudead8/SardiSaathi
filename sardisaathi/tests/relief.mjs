@@ -100,9 +100,12 @@ try {
     await button(vol, 'Start task');
     await fit(vol);
   };
+  async function openCitizenService(name) {
+    await button(citizen, 'Open citizen services');
+    await citizen.getByRole('link', { name, exact: true }).click();
+  }
   async function track(ref, secret, status) {
-    await citizen.getByRole('link', { name: 'Home', exact: true }).click();
-    await citizen.getByRole('link', { name: 'Track status', exact: true }).click();
+    await openCitizenService('Track status');
     await citizen.getByLabel('Reference').fill(ref);
     await citizen.getByLabel('Private tracking token').fill(secret);
     await button(citizen, 'Check status');
@@ -216,8 +219,7 @@ try {
   await volunteerRow.getByText('0 active', { exact: true }).waitFor({ timeout: 10000 });
   await track(id, token, 'Coordinator verified the assistance');
   console.log('OK posting, duty status, active count, blocked handoff, redispatch, delivery review and private tracking');
-  await citizen.getByRole('link', { name: 'Home', exact: true }).click();
-  await citizen.getByRole('link', { name: 'Donate supplies' }).click();
+  await openCitizenService('Donate supplies');
   await citizen.getByRole('combobox', { name: 'Supply' }).selectOption('BLANKETS');
   assert.equal(await citizen.getByRole('link', { name: 'Report a need' }).count(), 0);
   await citizen.getByLabel('Quantity').fill('2');
@@ -253,8 +255,7 @@ try {
   await panel.getByText('Submit verification').click();
   await see(admin, 'Review recorded');
   await track(donation, key, 'Rewarded');
-  await citizen.getByRole('link', { name: 'Home', exact: true }).click();
-  await citizen.getByRole('link', { name: 'SardiPoints' }).click();
+  await openCitizenService('SardiPoints');
   await see(citizen, donation);
   await fit(citizen);
   await vol.getByRole('link', { name: 'Shift preferences', exact: true }).click();
@@ -273,8 +274,7 @@ try {
     .or(vol.locator('.agent-tasks'))
     .first()
     .waitFor();
-  await citizen.getByRole('link', { name: 'Home', exact: true }).click();
-  await citizen.getByRole('link', { name: 'Find shelter' }).click();
+  await openCitizenService('Find shelter');
   await see(citizen, 'Civil Lines Community Hall');
   await fit(citizen);
   assert.deepEqual(errors, []);

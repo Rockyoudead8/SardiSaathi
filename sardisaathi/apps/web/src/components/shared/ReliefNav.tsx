@@ -1,28 +1,9 @@
 'use client';
 import Link from 'next/link';
-import { House, HeartHandshake, MapPin, Gift, Search, ArrowLeft } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useSession } from '@/lib/auth/session';
 import { ReliefCall } from './ReliefCall';
 
-const citizenLinks = [
-  ['report', 'Report a need', HeartHandshake],
-  ['shelters', 'Find shelter', MapPin],
-  ['donations', 'Donate supplies', Gift],
-  ['track', 'Track status', Search],
-  ['rewards', 'SardiPoints', House],
-] as const;
-export function CitizenActions() {
-  return (
-    <nav aria-label="Citizen actions" className="actiongrid">
-      {citizenLinks.map(([slug, label, Icon]) => (
-        <Link href={'/citizen/' + slug} key={slug}>
-          <Icon aria-hidden="true" size={24} />
-          {label}
-        </Link>
-      ))}
-    </nav>
-  );
-}
 export function ReliefNav({
   volunteer = false,
   children,

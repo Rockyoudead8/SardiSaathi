@@ -18,8 +18,12 @@ try {
   });
   page.setDefaultTimeout(18000);
   const role = (r) => page.getByLabel('Demo role').selectOption(r);
-  const nav = (name) => page.getByRole('navigation').getByText(name, { exact: true }).click();
   const click = (name) => page.getByRole('button', { name, exact: true }).first().click();
+  const nav = async (name) => {
+    await click('Open admin navigation');
+    await page.getByRole('dialog', { name: 'Admin navigation' })
+      .getByRole('link', { name, exact: true }).click();
+  };
   const see = async (label) => {
     await page.getByText(label, { exact: false }).first().waitFor();
     console.log('OK', label);
@@ -141,7 +145,11 @@ try {
     await role('CITIZEN');
     await see('Coordinator access required');
     await page.getByText('Return home').click();
-    await page.getByRole('link', { name: 'SardiPoints' }).waitFor();
+    await click('Open citizen services');
+    const citizenDrawer = page.getByRole('dialog', { name: 'Citizen services' });
+    await citizenDrawer.getByRole('link', { name: 'SardiPoints' }).waitFor();
+    await click('Close citizen services');
+    await citizenDrawer.waitFor({ state: 'hidden' });
     await fits();
     await role('VOLUNTEER');
     await see('Your shift');
