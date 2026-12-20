@@ -78,6 +78,8 @@
 .copy { display: none; }
 
 .card {
+  /* Keep the visually hidden link hint inside the carousel's scroll container. */
+  position: relative;
   display: flex;
   align-items: flex-start;
   height: 100%;

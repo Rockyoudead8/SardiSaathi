@@ -11,7 +11,6 @@ import {
   Users,
   ChartNoAxesCombined,
   MapPin,
-  ChevronDown,
   RefreshCw,
   CircleUserRound,
   X,
@@ -105,22 +104,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <CircleUserRound size={19} aria-hidden="true" />
             </Link>
             {s.isDemoAuthMode ? (
-                <label className="selectwrap role-select">
-                  <select
-                    aria-label="Workspace role"
-                    value={r === 'PUBLIC' ? 'CITIZEN' : r === 'NGO' ? 'ADMIN' : r}
-                    onChange={(e) => s.switchDemoSession(e.target.value as UserRole)}
-                  >
-                    {Object.entries(roles)
-                      .filter(([key]) => key !== 'PUBLIC' && key !== 'NGO')
-                      .map(([key, name]) => (
-                        <option key={key} value={key}>
-                          {name}
-                        </option>
-                      ))}
-                  </select>
-                  <ChevronDown size={15} />
-                </label>
+              <label className="selectwrap role-select">
+                <Users size={16} aria-hidden="true" />
+                <select
+                  aria-label="Workspace role"
+                  value={r === 'PUBLIC' ? 'CITIZEN' : r === 'NGO' ? 'ADMIN' : r}
+                  onChange={(e) => s.switchDemoSession(e.target.value as UserRole)}
+                >
+                  {Object.entries(roles)
+                    .filter(([key]) => key !== 'PUBLIC' && key !== 'NGO')
+                    .map(([key, name]) => (
+                      <option key={key} value={key}>
+                        {name}
+                      </option>
+                    ))}
+                </select>
+              </label>
             ) : s.isAuthenticated ? (
               <span>{roles[r]}</span>
             ) : (
@@ -175,8 +174,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <h1>{title}</h1>
           <div className="line">
             {winterPage && <Snowfall />}
-            <label className="selectwrap area">
-              <MapPin size={16} />
+            <label className="selectwrap">
+              <MapPin size={16} aria-hidden="true" />
               <select
                 aria-label="Area"
                 value={s.areaId}
@@ -188,7 +187,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </option>
                 ))}
               </select>
-              <ChevronDown size={15} />
             </label>
             <button
               className="quiet"

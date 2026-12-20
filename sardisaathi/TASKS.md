@@ -4,6 +4,7 @@
 
 - [x] Add role-specific official Delhi resource links to the home page, with a pausable desktop marquee and swipe browsing on touch devices.
 - [x] Use one Delhi-time formatter for incident, weather and provenance timestamps, and soften shared card and control shapes across the workspace.
+- [x] Keep the home carousel within the phone viewport and style native dropdowns consistently across the workspace.
 
 - Saathi and Seva share the updated voice panel, live captions, conversation bubbles and editable text-file import. Citizens can include a private photo when confirming a report or donation; volunteers attach evidence to a selected assignment.
 
