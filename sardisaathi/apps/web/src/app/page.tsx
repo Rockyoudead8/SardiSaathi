@@ -187,8 +187,8 @@ function AreaOverview() {
             ? activeAlerts.map(a => <div key={a.alertId} className={a.level === 'SEVERE' ? 'notice danger' : 'notice'}><b>{human(a.level)} cold alert: </b>{a.summary} · {time(a.provenance.observedAt)}</div>)
             : <small>Local advisory · No active cold alerts · {time(info.weather.provenance.observedAt)}</small>)}
         <CitizenActions />
-        <DelhiResources role={s.role} />
         <div className="relief"><ReliefCall volunteer={false} /></div>
+        <DelhiResources role={s.role} />
       </>}
       {feedback}
       {intelligence.feedback}
