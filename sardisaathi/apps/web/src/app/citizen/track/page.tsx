@@ -10,7 +10,7 @@ import { relief } from '@/lib/api/relief';
 
 export default function Track() {
   const s = useSession(),
-    { busy, feedback, run } = useSubmission();
+    { busy, feedback, run, clearError } = useSubmission();
   const [data, set] = useState<DonationPublicView | PublicIncidentView>();
   return (
     <div className="split">
@@ -18,7 +18,7 @@ export default function Track() {
         <form
           className="stack"
           autoComplete="off"
-          onChange={() => set(undefined)}
+          onChange={() => { set(undefined); clearError(); }}
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
@@ -46,6 +46,7 @@ export default function Track() {
                   e.currentTarget.value = pair[0];
                   (e.currentTarget.form!.elements.namedItem('token') as HTMLInputElement).value =
                     pair[1];
+                  clearError();
                   set(undefined);
                 }
               }}

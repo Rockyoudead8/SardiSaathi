@@ -26,6 +26,7 @@ export function useSubmission() {
   }
   return {
     busy,
+    clearError: () => fail(''),
     run,
     feedback: error ? (
       <p role="alert" className="notice">

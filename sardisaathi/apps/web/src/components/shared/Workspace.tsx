@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronRight, LoaderCircle } from 'lucide-react';
 import { useSession, type SessionState } from '@/lib/auth/session';
@@ -8,6 +8,8 @@ import { formatDelhiTime as time } from '@/lib/delhi-time';
 import type { OperationalIncidentView as Incident, UserRole } from '@sardisaathi/shared-contracts';
 
 export { time };
+
+export const DataRefresh = createContext(0);
 
 export const human = (s: string) =>
   s
@@ -31,6 +33,7 @@ export const donations = async (s: SessionState) =>
 export const tasks = async (s: SessionState) => (await api.listNearbyTasks(s)).data;
 export type Run = (action: () => Promise<unknown>, message?: string) => Promise<boolean>;
 export function useData<T>(load: (s: SessionState) => Promise<T>, poll = false) {
+  const revision = useContext(DataRefresh);
   const s = useSession(),
     [data, set] = useState<T>(),
     [error, fail] = useState(''),
@@ -56,7 +59,7 @@ export function useData<T>(load: (s: SessionState) => Promise<T>, poll = false) 
     }
   }, [s]);
   useEffect(() => {
-    void reload();
+    if (!pending.current) void reload();
     const t = poll
       ? setInterval(() => {
           if (!document.hidden && !pending.current) void reload();
@@ -66,7 +69,7 @@ export function useData<T>(load: (s: SessionState) => Promise<T>, poll = false) 
       clearInterval(t);
       invalidate();
     };
-  }, [reload, poll, invalidate]);
+  }, [reload, poll, invalidate, revision]);
   const run: Run = async (action, msg = 'Saved') => {
     if (pending.current) return false;
     pending.current = true;

@@ -113,7 +113,7 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
           <div className="row" key={d.demandId}>
             <div>
               <b>{human(d.category)} · {d.neededQuantity - d.fulfilledQuantity} {d.unit} requested</b>
-              <small>{human(d.urgency)} · Coordinator request · {time(d.updatedAt)}</small>
+              <small>{human(d.urgency)} · {d.isSyntheticDemo ? 'Demo request' : 'Coordinator request'} · {time(d.updatedAt)}</small>
             </div>
             <button type="button" className="quiet" onClick={() => {
               selectRequest(d.demandId);

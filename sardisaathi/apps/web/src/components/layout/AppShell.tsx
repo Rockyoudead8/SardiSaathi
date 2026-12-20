@@ -1,4 +1,6 @@
 'use client';
+import ProfileDetails from '@/components/shared/ProfileDetails';
+import { DataRefresh } from '@/components/shared/Workspace';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
@@ -35,7 +37,6 @@ const roles: Record<UserRole, string> = {
   ADMIN: 'Admin',
   NGO: 'NGO',
 };
-import ProfileDetails from '@/components/shared/ProfileDetails';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
@@ -210,17 +211,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 ))}
               </select>
             </label>
-            <button
+            {!['/citizen/report', '/citizen/track', '/volunteer/profile', '/profile'].includes(path) && <button
               className="quiet"
               title="Refresh data"
               aria-label="Refresh data"
               onClick={() => refresh((x) => x + 1)}
             >
               <RefreshCw size={16} />
-            </button>
+            </button>}
           </div>
         </div>
-        <div key={[s.areaId, r, s.userId, rev].join('/')}>
+        <div key={[s.areaId, r, s.userId].join('/')}>
           {blocked ? (
             <div className="panel stack">
               <h2>Coordinator access required</h2>
@@ -230,7 +231,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             </div>
           ) : (
-            children
+            <DataRefresh.Provider value={rev}>{children}</DataRefresh.Provider>
           )}
         </div>
       </main>

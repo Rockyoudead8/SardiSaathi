@@ -25,7 +25,7 @@ function ReportForm() {
   const name = params.get('shelter')?.trim().slice(0, 160);
   const party = Number(params.get('people'));
   const booking = params.get('area') === areaId && /^[\w-]{1,64}$/.test(shelterId) && name
-    ? { shelterId, name, people: Number.isInteger(party) && party >= 1 && party <= 100 ? party : 1 }
+    ? { shelterId, name, people: Number.isInteger(party) && party >= 1 && party <= 100 ? party : undefined }
     : undefined;
   const [result, save] = useState<ReceiptData>();
   if (result) return (
@@ -38,13 +38,13 @@ function ReportForm() {
 }
 function Draft({ save, booking }: {
   save: (data: ReceiptData) => void;
-  booking?: { shelterId: string; name: string; people: number };
+  booking?: { shelterId: string; name: string; people?: number };
 }) {
   const s = useSession(),
     { busy, run, feedback } = useSubmission();
   const [description, describe] = useState(booking ? 'Requesting shelter accommodation.' : ''),
     [place, locate] = useState(''),
-    [count, number] = useState(booking ? String(booking.people) : ''),
+    [count, number] = useState(booking?.people ? String(booking.people) : ''),
     [types, choose] = useState<IncidentNeedType[]>(booking ? ['SHELTER'] : []),
     [flags, mark] = useState<VulnerabilitySignals>({}),
     [review, show] = useState(false),
@@ -54,7 +54,9 @@ function Draft({ save, booking }: {
   const [requestKey] = useState(() => crypto.randomUUID());
   const medical = types.includes('MEDICAL_EMERGENCY') || needs.MEDICAL_EMERGENCY.test(description);
   const area = AREA_OPTIONS.find((a) => a.areaId === s.areaId)?.label;
-  const ready = description.trim().length >= 5 && place.trim().length >= 3 && !!count && types.length > 0;
+  const people = Number(count);
+  const validCount = Number.isInteger(people) && people >= 1 && people <= 100;
+  const ready = description.trim().length >= 5 && place.trim().length >= 3 && validCount && types.length > 0;
   function extract() {
     void run(async () => {
       const parsed = interpret(description);
@@ -63,13 +65,13 @@ function Draft({ save, booking }: {
           ? await assist('report', description, s.areaId, s.jwtToken).catch(() => null)
           : null
       )?.draft;
-      choose([...new Set([...types, ...parsed.types, ...(draft?.needs ?? [])])]);
-      const suggested = { ...flags, ...parsed.flags };
+      choose(current => [...new Set([...current, ...parsed.types, ...(draft?.needs ?? [])])]);
+      const suggested = { ...parsed.flags };
       for (const key of Object.keys(signals) as (keyof VulnerabilitySignals)[]) {
         if (draft?.[key]) suggested[key] = true;
       }
-      mark(suggested);
-      if (!count && draft?.affectedCount) number(String(draft.affectedCount));
+      mark(current => ({ ...current, ...suggested }));
+      if (draft?.affectedCount) number(current => current || String(draft.affectedCount));
       suggest(
         draft
           ? 'AI suggestions applied. Check the selections before continuing.'
@@ -85,7 +87,7 @@ function Draft({ save, booking }: {
     description: booking
       ? `Preferred shelter: ${booking.name} (${booking.shelterId}). ${description.trim()}`
       : description.trim(),
-    affectedCount: Number(count),
+    affectedCount: people,
     needTypes: types,
     vulnerabilitySignals: { ...flags, suspectedMedicalEmergency: medical },
     sourceChannel: 'WEB_FORM',
@@ -159,14 +161,17 @@ function Draft({ save, booking }: {
         >
           {emergency}
           {bookingNotice}
+          {booking && !booking.people && !count && <p role="alert">Enter the number of people for this booking (1 to 100).</p>}
+          {feedback}
           <label>
             What’s happening?
             <textarea
               required
               minLength={5}
               maxLength={booking ? 1700 : 2000}
+              readOnly={busy}
               value={description}
-              onChange={(e) => describe(e.target.value)}
+              onChange={(e) => { describe(e.target.value); suggest(''); }}
               placeholder="Describe the situation without names or phone numbers."
             />
           </label>
@@ -195,9 +200,12 @@ function Draft({ save, booking }: {
                 required
                 min={1}
                 max={100}
+                aria-invalid={!!count && !validCount}
                 value={count}
                 onChange={(e) => number(e.target.value)}
               />
+              {count && !validCount &&
+                <small role="alert">Enter a whole number from 1 to 100.</small>}
             </label>
           </div>
           <label>
