@@ -38,6 +38,7 @@
 
 ## Voice reliability — 19 December 2026
 
+- [x] Give Gemini live voice turns up to eight seconds after reproducing four-second timeouts in Saathi and Seva.
 - [x] Protocol 2 and `relief-8`: role-scoped tool catalog, transcript binding, read-only recovery, version checks and separate reasoning provider configuration. See `LLM_MODEL_EVALUATION.md`.
 - [ ] Verify current worker with real multilingual speech and measure provider quota headroom before demo.
 

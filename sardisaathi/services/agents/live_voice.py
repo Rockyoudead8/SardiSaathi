@@ -455,7 +455,8 @@ No commentary or extra operations.""",
                 "unconscious", "ambulance", "behosh", "बेहोश", "खतरा", "not breathing", "unsafe")):
             try:
                 started = perf_counter()
-                async with asyncio.timeout(4):
+                deadline = gemini_tools.DECISION_TIMEOUT_SECONDS if self.provider.native else 4
+                async with asyncio.timeout(deadline):
                     # Bounded completed transcript plus typed draft state; the model cannot mutate it.
                     snapshot = model_context(context, turn_id)
                     if self.provider.native or self.prompt_version == PROMPT_VERSION:
