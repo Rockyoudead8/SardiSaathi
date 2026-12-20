@@ -190,16 +190,20 @@ function DutyControls({
       <div className="line">
         {available !== undefined && (
           <button
-            className="quiet"
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                await relief(s).duty(!available);
+              className="quiet duty-toggle"
+              role="switch"
+              aria-label="On duty"
+              aria-checked={available}
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await relief(s).duty(!available);
                 await reload();
               })
             }
-          >
-            {available ? 'Go off duty' : 'Go on duty'}
+            >
+              <span className="duty-track" aria-hidden="true" />
+              {available ? 'Go off duty' : 'Go on duty'}
           </button>
         )}
         <Link className="link" href="/volunteer/profile">

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Award, Coins, Gift } from 'lucide-react';
+import { ArrowRight, Award, Coins, Gift, Snowflake } from 'lucide-react';
 import { RewardOffers } from '@/components/shared/RewardOffers';
 import { Empty, Panel, time, useData } from '@/components/shared/Workspace';
 import { relief } from '@/lib/api/relief';
@@ -22,7 +22,9 @@ export default function Rewards() {
             <p>{s.isAuthenticated ? 'Your balance will appear here.' : 'Sign in from the top bar to see your balance.'}</p>
           )}
           <p>Earn points when a coordinator verifies the supplies you donated. Points have no cash value.</p>
-          <Link className="quiet" href="/citizen/donations">Donate supplies</Link>
+          <Link className="donate-cta" href="/citizen/donations">
+            <Snowflake size={19} aria-hidden="true" /> Donate supplies <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </div>
         <Gift className="points-art" size={112} aria-hidden="true" />
       </section>

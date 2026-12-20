@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { AREA_OPTIONS, useSession } from '@/lib/auth/session';
 import { SnowflakeCursor } from './SnowflakeCursor';
+import { Snowfall } from './Snowfall';
 import type { UserRole } from '@sardisaathi/shared-contracts';
 
 const nav = [
@@ -50,6 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     [busy, setBusy] = useState(false),
     [rev, refresh] = useState(0);
   const ops = r === 'ADMIN' || r === 'NGO';
+  const winterPage = path === '/citizen/donations' || path === '/citizen/rewards';
   const page = path.split('/')[2] || '';
   const title = path === '/profile' ? 'My profile' : path.startsWith('/citizen')
     ? ({
@@ -74,7 +76,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     path.startsWith('/admin') && (!ops || !nav.some((n) => n[0] === page));
   return (
     <>
-      {(path === '/citizen/donations' || path === '/citizen/rewards') && <SnowflakeCursor />}
+      {winterPage && <SnowflakeCursor />}
       <header className="top">
         <div className="wrap bar">
           <Link href="/" className="brand">
@@ -168,10 +170,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </form>
       </dialog>
-      <main className="wrap">
+      <main className={winterPage ? 'wrap winter-page' : 'wrap'}>
         <div className={path === '/' ? 'heading frost-heading' : 'heading'}>
           <h1>{title}</h1>
           <div className="line">
+            {winterPage && <Snowfall />}
             <label className="selectwrap area">
               <MapPin size={16} />
               <select

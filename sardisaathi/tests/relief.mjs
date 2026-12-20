@@ -59,11 +59,15 @@ try {
   const vol = await page('PUBLIC', '/volunteer/tasks');
   await see(vol, 'Volunteer access required');
   await vol.getByLabel('Workspace role').selectOption('VOLUNTEER');
-  await vol.getByRole('button', { name: /^Go (on|off) duty$/ }).waitFor();
-  if (await vol.getByRole('button', { name: 'Go on duty' }).count()) await button(vol, 'Go on duty');
-  await button(vol, 'Go off duty');
+  const duty = vol.getByRole('switch', { name: 'On duty' });
+  await duty.waitFor();
+  if (!(await duty.isChecked())) {
+    await duty.click();
+    await see(vol, 'Available for dispatch');
+  }
+  await duty.click();
   await see(vol, 'Off duty · existing assignments stay with you');
-  await button(vol, 'Go on duty');
+  await duty.click();
   await see(vol, 'Available for dispatch');
   const claim = async (text) => {
     await vol.waitForURL('**/volunteer/tasks');
