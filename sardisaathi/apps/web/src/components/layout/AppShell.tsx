@@ -35,6 +35,8 @@ const roles: Record<UserRole, string> = {
   ADMIN: 'Admin',
   NGO: 'NGO',
 };
+import ProfileDetails from '@/components/shared/ProfileDetails';
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator)
@@ -45,6 +47,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname(),
     s = useSession(),
     r = s.role;
+  const profile = useRef<HTMLDialogElement>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  useEffect(() => {
+    if (!s.isAuthenticated) profile.current?.close();
+  }, [s.isAuthenticated]);
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
@@ -99,10 +106,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </nav>
           )}
           <div className="account">
-            <Link className="quiet profile-button" href="/profile" aria-label="My profile" title="My profile"
+            {s.isAuthenticated ? (
+              <button type="button" className="quiet profile-button" aria-label="My profile"
+                title="My profile" aria-haspopup="dialog" onClick={() => {
+                  setProfileOpen(true);
+                  profile.current?.showModal();
+                }}>
+                <CircleUserRound size={19} aria-hidden="true" />
+              </button>
+            ) : <Link className="quiet profile-button" href="/profile" aria-label="My profile" title="My profile"
               aria-current={path === '/profile' ? 'page' : undefined}>
               <CircleUserRound size={19} aria-hidden="true" />
-            </Link>
+            </Link>}
             {s.isDemoAuthMode ? (
               <label className="selectwrap role-select">
                 <Users size={16} aria-hidden="true" />
@@ -130,6 +145,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
+      <dialog ref={profile} aria-label="My profile" onClose={() => setProfileOpen(false)}>
+        <div className="between">
+          <h2>My profile</h2>
+          <button type="button" aria-label="Close profile" onClick={() => profile.current?.close()}><X /></button>
+        </div>
+        {profileOpen && s.isAuthenticated && <ProfileDetails embedded key={s.userId} />}
+      </dialog>
       <dialog ref={dialog} onClose={() => { dialog.current?.querySelector('form')?.reset(); setError(''); }} onCancel={e => { if (busy) e.preventDefault(); }}>
         <form
           className="stack"
