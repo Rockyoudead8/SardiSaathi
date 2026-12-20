@@ -69,7 +69,7 @@ describe('Concurrency, conditional writes, and idempotent Seva Points', () => {
   });
 
   it('prevents shelter overbooking and negative inventory under concurrent requests', async () => {
-    const { runtime } = createTestContext();
+    const { runtime, store } = createTestContext();
     const handler = buildSheltersHandler(runtime);
 
     const createRes = await handler(
@@ -93,6 +93,9 @@ describe('Concurrency, conditional writes, and idempotent Seva Points', () => {
     expect(createRes.statusCode).toBe(201);
     const { shelterId } = JSON.parse(createRes.body!);
 
+    for (const id of ['inc-1', 'inc-2', 'inc-3']) {
+      await store.put({ PK: 'INCIDENT#' + id, SK: 'DETAILS', status: 'ASSISTANCE_REQUIRED' });
+    }
     // 3 concurrent 1-bed reservations for only 2 remaining beds
     const results = await Promise.all([
       handler(

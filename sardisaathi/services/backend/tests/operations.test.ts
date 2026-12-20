@@ -14,6 +14,32 @@ const admin: AuthContext = {
 const vol: AuthContext = { ...admin, role: 'VOLUNTEER', userId: 'vol-demo-1' };
 const areaId = 'delhi-north-demo';
 describe('Operational workflows', () => {
+  it.each(['MISSING', 'RESOLVED', 'DUPLICATE', 'CANCELLED', 'UNABLE_TO_RESOLVE'])(
+    'does not consume beds or create a reservation for a %s incident', async (status) => {
+      const { runtime, store } = createTestContext();
+      await seedDemoData(store);
+      const id = 'shelter-kashmere-demo';
+      if (status !== 'MISSING') await store.put({ PK: 'INCIDENT#closed', SK: 'DETAILS', status });
+      const before = await store.get('SHELTER#' + id, 'PROFILE');
+      await expect(runtime.shelters.reserveBeds(id, { incidentId: 'closed', bedsRequested: 1 }, admin))
+        .rejects.toThrow(/reservation/);
+      expect(await store.get('SHELTER#' + id, 'PROFILE')).toEqual(before);
+      expect(await store.get('INCIDENT#closed', 'RESERVATION')).toBeFalsy();
+    },
+  );
+
+  it('rejects duplicate initial stock before creating the shelter', async () => {
+    const { runtime } = createTestContext();
+    await expect(runtime.shelters.createShelter({
+      name: 'Test shelter', areaId, approximateAddress: 'Test road', lat: 28, lng: 77,
+      capacityBeds: 4, initialInventory: [
+        { itemCategory: 'Blankets', quantity: 2, unit: 'pieces' },
+        { itemCategory: ' BLANKETS ', quantity: 3, unit: 'pieces' },
+      ],
+    }, admin)).rejects.toThrow(/category/);
+    expect((await runtime.shelters.listShelters(admin, { areaId })).shelters).toHaveLength(0);
+  });
+
   it('links a single dispatch to a verified incident, then requires evidence and human review', async () => {
     const { runtime: r, store } = createTestContext();
     await seedDemoData(store);

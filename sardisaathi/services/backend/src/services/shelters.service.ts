@@ -145,6 +145,14 @@ export class SheltersService {
   ): Promise<ShelterOperationalView> {
     requireRole(auth, ['ADMIN', 'NGO']);
 
+    const categories = new Set<string>();
+    for (const entry of req.initialInventory ?? []) {
+      const category = entry.itemCategory.trim().toUpperCase();
+      if (category.length < 2 || categories.has(category)) {
+        throw Errors.validation('Each inventory category must be valid and listed only once');
+      }
+      categories.add(category);
+    }
     const occupied = req.occupiedBeds ?? 0;
     if (occupied > req.capacityBeds || req.capacityBeds < 0 || occupied < 0) {
       throw Errors.validation('Occupied beds must be between 0 and capacityBeds');
@@ -183,7 +191,7 @@ export class SheltersService {
 
     const inventory: ShelterInventoryItem[] = [];
     for (const inv of req.initialInventory ?? []) {
-      const cat = inv.itemCategory.toUpperCase();
+      const cat = inv.itemCategory.trim().toUpperCase();
       await this.store.put({
         PK: `SHELTER#${shelterId}`,
         SK: `INVENTORY#${cat}`,
@@ -275,7 +283,8 @@ export class SheltersService {
       throw Errors.notFound(`Shelter '${shelterId}' not found`);
     }
 
-    const category = req.itemCategory.toUpperCase();
+    const category = req.itemCategory.trim().toUpperCase();
+    if (category.length < 2) throw Errors.validation('Enter an inventory category');
     const sk = `INVENTORY#${category}`;
     const now = new Date().toISOString();
 
@@ -417,6 +426,20 @@ export class SheltersService {
     try {
       await this.store.transactWrite([
         {
+          // Check the incident in the same transaction as the bed decrement.
+          op: 'CHECK',
+          pk: 'INCIDENT#' + req.incidentId,
+          sk: 'DETAILS',
+          conditions: [{
+            type: 'IN',
+            attr: 'status',
+            values: [
+              'REPORTED', 'TRIAGE', 'NEEDS_VERIFICATION', 'ASSISTANCE_REQUIRED',
+              'VOLUNTEER_ASSIGNED', 'IN_PROGRESS', 'RESOLUTION_PENDING_VERIFICATION',
+            ],
+          }],
+        },
+        {
           op: 'PUT',
           item: {
             PK: 'INCIDENT#' + req.incidentId,
@@ -463,7 +486,7 @@ export class SheltersService {
     } catch (err) {
       if (err instanceof ConditionalCheckError) {
         throw Errors.conflict(
-          'Shelter reservation failed: check existing reservations, verification, status and available beds',
+          'Shelter reservation failed: check that the incident is active, has no reservation and the shelter has available beds',
         );
       }
       throw err;
