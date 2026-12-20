@@ -47,11 +47,38 @@ const SessionContext = createContext<SessionState | null>(null);
 const demoRoleKey = 'sardi.demo.role';
 const demoAreaKey = 'sardi.demo.area';
 
-function saveDemoPreference(key: string, value?: string) {
+function savePreference(key: string, value?: string) {
   try {
     if (value === undefined) window.sessionStorage.removeItem(key);
     else window.sessionStorage.setItem(key, value);
   } catch { /* Demo still works when browser storage is unavailable. */ }
+}
+
+const tabKey = 'raahat.session.id';
+function tabId() {
+  try { return window.sessionStorage.getItem(tabKey); } catch { return null; }
+}
+function sessionRequest(id: string, action: string, refresh?: string) {
+  return fetch('/api/session', {
+    method: 'POST', cache: 'no-store', redirect: 'error',
+    headers: { 'Content-Type': 'application/json', 'X-Session-Id': id },
+    body: JSON.stringify({ action, refresh }), signal: AbortSignal.timeout(10000),
+  });
+}
+function clearTab() {
+  const id = tabId();
+  savePreference(tabKey);
+  if (id) void sessionRequest(id, 'clear').catch(() => {});
+}
+async function verify(base: string, jwtToken: string) {
+  const check = await fetch(base + '/session', {
+    headers: { Authorization: 'Bearer ' + jwtToken },
+    cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000),
+  });
+  if (check.status === 401) return null;
+  if (!check.ok) throw Error('The server could not verify your session.');
+  const { role, userId } = await check.json();
+  return { role, userId, jwtToken };
 }
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
@@ -67,6 +94,33 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     demo ? { role: 'CITIZEN', userId: DEMO_USERS.CITIZEN.userId } : { role: 'PUBLIC' },
   );
   const [areaId, updateArea] = useState(AREA_OPTIONS[0].areaId);
+  const active = React.useRef(identity);
+  active.current = identity;
+  const [restoring, setRestoring] = useState(true);
+  const [restoreError, setRestoreError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let current = true;
+    async function restore() {
+      try {
+        const area = window.sessionStorage.getItem(demoAreaKey);
+        if (area && AREA_OPTIONS.some(option => option.areaId === area)) updateArea(area);
+      } catch { /* Storage is optional. */ }
+      const id = tabId();
+      if (demo || !id || !base?.startsWith('https://')) return;
+      const response = await sessionRequest(id, 'restore');
+      if (!current) return;
+      if (response.status === 401) { clearTab(); forgetConversation(); return; }
+      if (!response.ok) throw Error('Restore failed');
+      const identity = await verify(base, (await response.json()).access);
+      if (!current) return;
+      if (identity) setIdentity(identity);
+      else { clearTab(); forgetConversation(); }
+    }
+    restore().catch(() => { if (current) setRestoreError(true); })
+      .finally(() => { if (current) setRestoring(false); });
+    return () => { current = false; };
+  }, [base, demo, retry]);
   useEffect(() => {
     if (!demo) return;
     try {
@@ -75,14 +129,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         const role = storedRole as UserRole;
         setIdentity({ role, userId: DEMO_USERS[role].userId });
       }
-      const area = window.sessionStorage.getItem(demoAreaKey);
-      if (area && AREA_OPTIONS.some(option => option.areaId === area)) updateArea(area);
     } catch { /* Use a fresh demo session when storage is unavailable. */ }
   }, [demo]);
   const setAreaId = useCallback((area: string) => {
     updateArea(area);
-    if (demo) saveDemoPreference(demoAreaKey, area);
-  }, [demo]);
+    savePreference(demoAreaKey, area);
+  }, []);
   const value = useMemo<SessionState>(() => {
     const { role } = identity;
     return {
@@ -96,13 +148,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       switchDemoSession(next) {
         if (demo) {
           if (role !== 'PUBLIC' && role !== next) forgetConversation();
-          saveDemoPreference(demoRoleKey, next === 'PUBLIC' ? undefined : next);
+          savePreference(demoRoleKey, next === 'PUBLIC' ? undefined : next);
           setIdentity({ role: next, userId: DEMO_USERS[next].userId });
         }
       },
       signOut() {
+        if (identity !== active.current) return;
         forgetConversation();
-        if (demo) saveDemoPreference(demoRoleKey);
+        if (demo) savePreference(demoRoleKey);
+        else clearTab();
         setIdentity({ role: 'PUBLIC' });
       },
       async signIn(email, password) {
@@ -119,7 +173,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({
             AuthFlow: 'USER_PASSWORD_AUTH',
             ClientId: client,
-            AuthParameters: { USERNAME: email, PASSWORD: password },
+            AuthParameters: { USERNAME: email.trim(), PASSWORD: password },
           }),
         });
         const response = await result.json();
@@ -130,17 +184,28 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
               ? 'Complete the account challenge with your coordinator.'
               : 'Sign-in failed. Check your email and password.',
           );
-        const check = await fetch(base + '/session', {
-          headers: { Authorization: 'Bearer ' + jwtToken },
-          cache: 'no-store',
-        });
-        if (!check.ok) throw Error('The server could not verify your session.');
-        const { role, userId } = await check.json();
-        setIdentity({ role, userId, jwtToken });
+        const verified = await verify(base, jwtToken);
+        if (!verified) throw Error('The server could not verify your session.');
+        const refresh = response.AuthenticationResult.RefreshToken;
+        if (refresh && window.isSecureContext) {
+          const id = crypto.randomUUID();
+          savePreference(tabKey, id);
+          if (tabId() === id) {
+            const saved = await sessionRequest(id, 'save', refresh).catch(() => null);
+            if (!saved?.ok) savePreference(tabKey);
+          }
+        }
+        setIdentity(verified);
       },
     };
   }, [identity, areaId, base, demo, setAreaId]);
 
+  if (restoring) return <main className="wrap" role="status">Loading workspace...</main>;
+  if (restoreError) return <main className="wrap">
+    <p role="alert">Could not reconnect to your account.</p>
+    <button onClick={() => { setRestoring(true); setRestoreError(false); setRetry(n => n + 1); }}>Retry</button>
+    <button onClick={() => { clearTab(); forgetConversation(); setRestoreError(false); }}>Sign out</button>
+  </main>;
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

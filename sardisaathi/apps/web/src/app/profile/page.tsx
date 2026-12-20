@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { Panel } from '@/components/shared/Workspace';
 import { useSession } from '@/lib/auth/session';
@@ -17,7 +18,13 @@ export default function Profile() {
           event.preventDefault();
           setSaved(true);
         }}>
-          <strong>{session.displayName}</strong>
+          <div className="between">
+            <strong>{session.isAuthenticated ? session.displayName : 'Guest'}</strong>
+            {session.isAuthenticated && !session.isDemoAuthMode && (
+              <button type="button" className="quiet" onClick={session.signOut}>Sign out</button>
+            )}
+          </div>
+          <Link href="/" className="link">Return home</Link>
           <p className="notice">Use fictional numbers only. Details stay on this page and are cleared when you leave. No identity verification takes place.</p>
           <label>
             Mobile number

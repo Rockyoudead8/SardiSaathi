@@ -114,7 +114,14 @@ export async function requestJson<T>(
     } catch {
       // ignore non-json error bodies
     }
-    if (res.status === 401 && session.jwtToken) session.signOut();
+    if (res.status === 401 && session.jwtToken) {
+      // An individual route can reject a valid session. Confirm before clearing it.
+      const check = await fetch(getBaseUrl() + '/session', {
+        headers: buildHeaders(session), cache: 'no-store', redirect: 'error',
+        signal: AbortSignal.timeout(8000),
+      }).catch(() => null);
+      if (check?.status === 401) session.signOut();
+    }
     throw new ApiClientError(res.status, code, message);
   }
 

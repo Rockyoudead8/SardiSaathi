@@ -33,7 +33,7 @@ const roles: Record<UserRole, string> = {
   CITIZEN: 'Citizen',
   VOLUNTEER: 'Volunteer',
   ADMIN: 'Admin',
-  NGO: 'Admin',
+  NGO: 'NGO',
 };
 export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
@@ -123,14 +123,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ) : s.isAuthenticated ? (
               <span>{roles[r]}</span>
             ) : (
-              <button className="primary" onClick={() => dialog.current?.showModal()}>
+              <button className="primary" onClick={() => { setError(''); dialog.current?.showModal(); }}>
                 Sign in
               </button>
             )}
           </div>
         </div>
       </header>
-      <dialog ref={dialog}>
+      <dialog ref={dialog} onClose={() => { dialog.current?.querySelector('form')?.reset(); setError(''); }} onCancel={e => { if (busy) e.preventDefault(); }}>
         <form
           className="stack"
           onSubmit={async (e) => {
@@ -151,7 +151,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <div className="between">
             <h2>Sign in</h2>
-            <button type="button" aria-label="Close" onClick={() => dialog.current?.close()}>
+            <button type="button" aria-label="Close" disabled={busy} onClick={() => dialog.current?.close()}>
               <X />
             </button>
           </div>
@@ -165,7 +165,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </label>
           {error && <p role="alert">{error}</p>}
           <button className="primary" disabled={busy}>
-            Sign in
+            {busy ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
       </dialog>
@@ -198,7 +198,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </div>
-        <div key={[s.areaId, r, rev].join('/')}>
+        <div key={[s.areaId, r, s.userId, rev].join('/')}>
           {blocked ? (
             <div className="panel stack">
               <h2>Coordinator access required</h2>

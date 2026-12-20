@@ -89,11 +89,11 @@ export function useData<T>(load: (s: SessionState) => Promise<T>, poll = false) 
   const feedback = error ? (
     <div className="notice danger" role="alert">
       {error}{' '}
-      <button className="link" onClick={reload}>
+      <button type="button" className="link" onClick={reload}>
         Reload
       </button>
     </div>
-  ) : !data ? (
+  ) : data === undefined ? (
     <div className="panel loading">
       <LoaderCircle className="animate-spin" size={20} /> Loading area data…
     </div>

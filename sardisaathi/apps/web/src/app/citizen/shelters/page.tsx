@@ -26,20 +26,21 @@ export default function Shelters() {
   const [locationMessage, setLocationMessage] = useState('');
   const [locating, setLocating] = useState(false);
   const { s, data, feedback, reload } = useData(shelters, true);
-  const { data: riskMap, feedback: mapFeedback } = useData(async (s) => (await apiClient.getRiskMap(s)).data);
-  const count = Math.min(100, Math.max(1, Math.floor(Number(people) || 1)));
+  const { data: riskMap, feedback: mapFeedback, reload: refreshMap } = useData(async (s) => (await apiClient.getRiskMap(s)).data, true);
+  const count = Number(people);
+  const validCount = Number.isInteger(count) && count >= 1 && count <= 100;
 
   const matches = useMemo(() => {
     const query = search.trim().toLowerCase();
     return data?.filter((shelter) =>
       shelter.verified && shelter.operatingStatus !== 'CLOSED'
-      && (!onlyFits || (shelter.operatingStatus !== 'FULL' && shelter.availableBeds >= count))
+      && (!onlyFits || !validCount || (shelter.operatingStatus !== 'FULL' && shelter.availableBeds >= count))
       && [shelter.name, shelter.approximateAddress, ...shelter.amenities].join(' ').toLowerCase().includes(query),
     ).map((shelter) => ({
       shelter,
       distance: location ? distanceKm(location, shelter) : undefined,
     })).sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0));
-  }, [data, search, onlyFits, count, location]);
+  }, [data, search, onlyFits, count, location, validCount]);
 
   const map = useMemo(() => {
     if (!riskMap || !matches) return;
@@ -88,16 +89,17 @@ export default function Shelters() {
             </label>
             <label>
               People needing beds
-              <input type="number" min={1} max={100} value={people} onChange={(event) => setPeople(event.target.value)} />
+              <input type="number" min={1} max={100} required aria-invalid={!validCount} value={people} onChange={(event) => setPeople(event.target.value)} />
             </label>
           </div>
+          {!validCount && <p role="alert">Enter a whole number from 1 to 100 to request beds.</p>}
           <div className="line">
             <button className="quiet" disabled={locating} onClick={locate}>
               <LocateFixed size={17} aria-hidden="true" /> {locating ? 'Finding location…' : 'Use my location'}
             </button>
-            <button className="quiet" onClick={() => void reload()}>Refresh beds</button>
+            <button className="quiet" onClick={() => void Promise.all([reload(), refreshMap()])}>Refresh beds</button>
             <label className="line">
-              <input type="checkbox" checked={onlyFits} onChange={(event) => setOnlyFits(event.target.checked)} />
+              <input type="checkbox" disabled={!validCount} checked={onlyFits && validCount} onChange={(event) => setOnlyFits(event.target.checked)} />
               Only show shelters that fit my group
             </label>
           </div>
@@ -119,13 +121,13 @@ export default function Shelters() {
                   {available > 0 && available < count && <small>Fewer beds than your group needs</small>}
                 </p>
                 {h.amenities.length > 0 && <p>{h.amenities.join(' · ')}</p>}
-                <small>Updated {time(h.updatedAt)}</small>
+                <small>{demo && 'Demo shelter - ' }Updated {time(h.updatedAt)}</small>
                 <div className="line">
-                  <Link className="primary" href={{
+                  {validCount && <Link className="primary" href={{
                     pathname: shelterHelp.href,
                     query: { shelterId: h.shelterId, shelter: h.name, area: h.areaId, people: count },
-                  }}>Request booking</Link>
-                  {h.publicPhone ? (
+                  }}>Request booking</Link>}
+                  {demo ? null : h.publicPhone ? (
                     <a className="quiet" href={`tel:${h.publicPhone}`} aria-label={`Call now: ${h.name}`}>
                       <Phone size={16} aria-hidden="true" /> Call now
                     </a>

@@ -253,7 +253,7 @@ function AreaOverview() {
                 beds.map((h) => (
                   <div className="row" key={h.shelterId}>
                     <div>
-                      <strong>{h.name}</strong>
+                      <strong>{h.name}{h.isSyntheticDemo && ' (demo)'}</strong>
                       <small>
                         {h.approximateAddress} · {time(h.updatedAt)}
                       </small>
@@ -283,7 +283,7 @@ function AreaOverview() {
               <div className="row" key={d.demandId}>
                 <div>
                   <strong>{human(d.category)}</strong>
-                  <small>Requested by coordinators · {time(d.updatedAt)}</small>
+                  <small>{d.isSyntheticDemo ? 'Demo request' : 'Requested by coordinators'} · {time(d.updatedAt)}</small>
                 </div>
                 <b>
                   {d.neededQuantity - d.fulfilledQuantity} {d.unit}
