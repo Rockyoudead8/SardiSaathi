@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowUpRight,
@@ -38,6 +39,26 @@ import dynamic from 'next/dynamic';
 import type { IntelligenceOverviewResponse as Overview } from '@sardisaathi/shared-contracts';
 
 const TaskBoard = dynamic(() => import('@/components/volunteer/TaskBoard').then(m => m.TaskBoard));
+
+function AdvisoryClock() {
+  const [now, setNow] = useState<string>();
+  useEffect(() => {
+    let timer: number;
+    const tick = () => {
+      window.clearTimeout(timer);
+      const current = new Date();
+      setNow(current.toISOString());
+      timer = window.setTimeout(tick, 60_000 - current.getTime() % 60_000);
+    };
+    tick();
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, []);
+  return now ? <> · Now <time dateTime={now}>{time(now)}</time></> : null;
+}
 
 function Weather({ info }: { info: Overview }) {
   const w = info.weather,
@@ -185,7 +206,7 @@ function AreaOverview() {
           ? <small>Local advisory · Awaiting fresh weather data</small>
           : activeAlerts.length
             ? activeAlerts.map(a => <div key={a.alertId} className={a.level === 'SEVERE' ? 'notice danger' : 'notice'}><b>{human(a.level)} cold alert: </b>{a.summary} · {time(a.provenance.observedAt)}</div>)
-            : <small>Local advisory · No active cold alerts · {time(info.weather.provenance.observedAt)}</small>)}
+            : <small>Local advisory · No active cold alerts<AdvisoryClock /> · Weather observed at {time(info.weather.provenance.observedAt, true)}</small>)}
         <CitizenActions />
         <div className="relief"><ReliefCall volunteer={false} /></div>
         <DelhiResources role={s.role} />
