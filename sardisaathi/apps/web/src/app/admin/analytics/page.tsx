@@ -10,6 +10,7 @@ import {
   time,
 } from '@/components/shared/Workspace';
 import { Gaps } from '@/components/shared/Insights';
+import { delhiTimeZone } from '@/lib/delhi-time';
 function Bars({ rows }: { rows: [string, number][] }) {
   const max = Math.max(1, ...rows.map((r) => r[1]));
   return (
@@ -59,7 +60,7 @@ export default function Analytics() {
                const day = new Date((info ? Date.parse(info.updatedAt) : Date.now()) - (6 - j) * 86400000);
               const key = (d: Date) =>
                 d.toLocaleDateString('en-IN', {
-                  timeZone: 'Asia/Kolkata',
+                  timeZone: delhiTimeZone,
                   day: 'numeric',
                   month: 'short',
                 });

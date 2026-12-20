@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Bike, House, PackageOpen, HandHeart } from 'lucide-react';
 import type { TaskRecord } from '@sardisaathi/shared-contracts';
@@ -27,7 +27,7 @@ const taskIcons = {
   SHELTER_TRANSFER: House,
 };
 const area = (id: string) => AREA_OPTIONS.find((a) => a.areaId === id)?.label.split(' (')[0] ?? id;
-export function TaskBoard({ view }: { view: View }) {
+export function TaskBoard({ view, afterActions }: { view: View; afterActions?: ReactNode }) {
   const { s, data: board, feedback, reload } = useData(apiClient.listNearbyTasks, true);
   const data = board?.data;
   const [tab, setTab] = useState(view);
@@ -79,6 +79,7 @@ export function TaskBoard({ view }: { view: View }) {
           Report a need
         </Link>
       </div>
+      {afterActions}
       {feedback}
       <div className="split">
         <Panel

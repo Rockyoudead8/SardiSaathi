@@ -32,6 +32,7 @@ import { AreaMap } from '@/components/shared/AreaMap';
 import { Skyline } from '@/components/shared/Skyline';
 import { ReliefCall } from '@/components/shared/ReliefCall';
 import { CitizenActions } from '@/components/shared/ReliefNav';
+import { DelhiResources } from '@/components/shared/DelhiResources';
 import { useSession } from '@/lib/auth/session';
 import dynamic from 'next/dynamic';
 import type { IntelligenceOverviewResponse as Overview } from '@sardisaathi/shared-contracts';
@@ -118,7 +119,7 @@ export default function Home() {
   const volunteer = s.role === 'VOLUNTEER';
   return <div className="stack">
     {volunteer && <div className="relief"><ReliefCall volunteer /></div>}
-    {volunteer && <TaskBoard view="mine" />}
+    {volunteer && <TaskBoard view="mine" afterActions={<DelhiResources role={s.role} />} />}
     <AreaOverview />
   </div>;
 }
@@ -186,6 +187,7 @@ function AreaOverview() {
             ? activeAlerts.map(a => <div key={a.alertId} className={a.level === 'SEVERE' ? 'notice danger' : 'notice'}><b>{human(a.level)} cold alert: </b>{a.summary} · {time(a.provenance.observedAt)}</div>)
             : <small>Local advisory · No active cold alerts · {time(info.weather.provenance.observedAt)}</small>)}
         <CitizenActions />
+        <DelhiResources role={s.role} />
         <div className="relief"><ReliefCall volunteer={false} /></div>
       </>}
       {feedback}
@@ -217,6 +219,7 @@ function AreaOverview() {
           </div>
         </>
       ) : null}
+      {admin && <DelhiResources role={s.role} />}
       <div className="split">
         {reports ? (
           <Panel title="Priority incidents" href="/admin/incidents">

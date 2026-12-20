@@ -1,5 +1,6 @@
 import React from 'react';
 import type { ProvenanceMetadata } from '@sardisaathi/shared-contracts';
+import { formatDelhiTime } from '@/lib/delhi-time';
 
 const SOURCE_LABELS: Record<ProvenanceMetadata['sourceType'], { label: string; style: string }> = {
   WEATHER_PROVIDER: {
@@ -24,17 +25,6 @@ const SOURCE_LABELS: Record<ProvenanceMetadata['sourceType'], { label: string; s
   },
 };
 
-export function formatShortTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
 export function ProvenanceBadge({
   provenance,
   compact = false,
@@ -56,7 +46,7 @@ export function ProvenanceBadge({
       {!compact && (
         <>
           <span className="text-slate-500">· {provenance.sourceName}</span>
-          <span className="text-slate-400">· Updated {formatShortTime(provenance.updatedAt)}</span>
+          <span className="text-slate-400">· Updated {formatDelhiTime(provenance.updatedAt)}</span>
         </>
       )}
     </div>

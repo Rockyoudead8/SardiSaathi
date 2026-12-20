@@ -4,6 +4,7 @@ import type { WeatherConditionSnapshot } from '@sardisaathi/shared-contracts';
 import { Card } from '@/components/shared/Card';
 import { ProvenanceBadge } from '@/components/shared/ProvenanceBadge';
 import { StatusBadge } from '@/components/shared/StatusBadge';
+import { formatDelhiTime } from '@/lib/delhi-time';
 
 export function WeatherCard({ weather }: { weather: WeatherConditionSnapshot }) {
   return (
@@ -55,7 +56,7 @@ export function WeatherCard({ weather }: { weather: WeatherConditionSnapshot }) 
               className="rounded-lg bg-slate-50 px-2 py-1.5 text-center text-[11px]"
             >
               <div className="text-slate-500">
-                {new Date(pt.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {formatDelhiTime(pt.timestamp, true)}
               </div>
               <div className="font-semibold text-slate-900">{pt.temperatureC.toFixed(1)}°</div>
             </div>

@@ -1,5 +1,10 @@
 # SardiSaathi implementation status
 
+## Raahat home and shared UI
+
+- [x] Add role-specific official Delhi resource links to the home page, with a pausable desktop marquee and swipe browsing on touch devices.
+- [x] Use one Delhi-time formatter for incident, weather and provenance timestamps, and soften shared card and control shapes across the workspace.
+
 - Saathi and Seva share the updated voice panel, live captions, conversation bubbles and editable text-file import. Citizens can include a private photo when confirming a report or donation; volunteers attach evidence to a selected assignment.
 
 - Raahat UI: the Gemini citizen, volunteer and admin workflows use the Trueno typeface and blue/ink palette from `main`. The demo role selector was checked at 320, 390, 768 and 1440 pixels.

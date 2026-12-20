@@ -4,21 +4,16 @@ import Link from 'next/link';
 import { ArrowRight, ChevronRight, LoaderCircle } from 'lucide-react';
 import { useSession, type SessionState } from '@/lib/auth/session';
 import { apiClient as api } from '@/lib/api/client';
+import { formatDelhiTime as time } from '@/lib/delhi-time';
 import type { OperationalIncidentView as Incident, UserRole } from '@sardisaathi/shared-contracts';
+
+export { time };
 
 export const human = (s: string) =>
   s
     .toLowerCase()
     .replaceAll('_', ' ')
     .replace(/^./, (x) => x.toUpperCase());
-export const time = (v: string, short = false) =>
-  new Date(v).toLocaleString('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    ...(!short ? { day: 'numeric', month: 'short' } : {}),
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  });
 export const canDispatch = (role: UserRole) => role === 'ADMIN' || role === 'NGO';
 export const closed = (i: Incident) =>
   ['RESOLVED', 'DUPLICATE', 'CANCELLED', 'UNABLE_TO_RESOLVE'].includes(i.status);
