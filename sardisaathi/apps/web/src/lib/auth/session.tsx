@@ -54,15 +54,15 @@ function savePreference(key: string, value?: string) {
   } catch { /* Demo still works when browser storage is unavailable. */ }
 }
 
-const tabKey = 'raahat.session.id';
+const tabKey = 'raahat.session.access-id';
 function tabId() {
   try { return window.sessionStorage.getItem(tabKey); } catch { return null; }
 }
-function sessionRequest(id: string, action: string, refresh?: string) {
+function sessionRequest(id: string, action: string, access?: string) {
   return fetch('/api/session', {
     method: 'POST', cache: 'no-store', redirect: 'error',
     headers: { 'Content-Type': 'application/json', 'X-Session-Id': id },
-    body: JSON.stringify({ action, refresh }), signal: AbortSignal.timeout(10000),
+    body: JSON.stringify({ action, access }), signal: AbortSignal.timeout(10000),
   });
 }
 function clearTab() {
@@ -186,12 +186,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           );
         const verified = await verify(base, jwtToken);
         if (!verified) throw Error('The server could not verify your session.');
-        const refresh = response.AuthenticationResult.RefreshToken;
-        if (refresh && window.isSecureContext) {
+        if (window.isSecureContext) {
           const id = crypto.randomUUID();
           savePreference(tabKey, id);
           if (tabId() === id) {
-            const saved = await sessionRequest(id, 'save', refresh).catch(() => null);
+            const saved = await sessionRequest(id, 'save', jwtToken).catch(() => null);
             if (!saved?.ok) savePreference(tabKey);
           }
         }
