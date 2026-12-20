@@ -14,6 +14,7 @@ import {
   Input,
 } from '@/components/shared/Workspace';
 import { useSubmission } from '@/components/shared/Submission';
+import { Gaps } from '@/components/shared/Insights';
 import { AREA_OPTIONS, useSession } from '@/lib/auth/session';
 import { apiClient } from '@/lib/api/client';
 import { relief } from '@/lib/api/relief';
@@ -29,6 +30,7 @@ const taskIcons = {
 const area = (id: string) => AREA_OPTIONS.find((a) => a.areaId === id)?.label.split(' (')[0] ?? id;
 export function TaskBoard({ view }: { view: View }) {
   const { s, data: board, feedback, reload } = useData(apiClient.listNearbyTasks, true);
+  const { data: supply, feedback: supplyFeedback } = useData(apiClient.getResourceGaps, true);
   const data = board?.data;
   const [tab, setTab] = useState(view);
   const mine = tab === 'mine';
@@ -157,6 +159,8 @@ export function TaskBoard({ view }: { view: View }) {
               }}
             />
           )}
+          {supplyFeedback}
+          {supply && <Gaps info={{ updatedAt: supply.data.updatedAt, resourceGaps: supply.data.gaps }} />}
         </div>
       </div>
     </div>
