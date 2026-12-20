@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { AREA_OPTIONS, useSession } from '@/lib/auth/session';
+import { SnowflakeCursor } from './SnowflakeCursor';
 import type { UserRole } from '@sardisaathi/shared-contracts';
 
 const nav = [
@@ -74,13 +75,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     path.startsWith('/admin') && (!ops || !nav.some((n) => n[0] === page));
   return (
     <>
+      <SnowflakeCursor />
       <header className="top">
         <div className="wrap bar">
           <Link href="/" className="brand">
             <span>
               <Snowflake size={23} />
             </span>
-            SardiSaathi
+            Raahat
           </Link>
           {ops && (
             <nav>
@@ -104,7 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {s.isDemoAuthMode ? (
               <>
                 <span className="demo">Demo data</span>
-                <label className="selectwrap">
+                <label className="selectwrap role-select">
                   <span className="avatar">{roles[r].slice(0, 2)}</span>
                   <select
                     aria-label="Demo role"
@@ -180,7 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </form>
       </dialog>
       <main className="wrap">
-        <div className="heading">
+        <div className={path === '/' ? 'heading frost-heading' : 'heading'}>
           <h1>{title}</h1>
           <div className="line">
             <label className="selectwrap area">
@@ -223,7 +225,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </main>
       <footer className="wrap between">
-        <span>SardiSaathi · Cold wave response</span>
+        <span>Raahat · Cold wave response</span>
         <span>
           {s.apiMode === 'mock'
             ? 'Simulated data · resets on reload'

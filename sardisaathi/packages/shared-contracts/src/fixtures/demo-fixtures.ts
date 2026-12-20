@@ -75,7 +75,7 @@ export const DEMO_INTELLIGENCE_OVERVIEW_FIXTURE: IntelligenceOverviewResponse = 
     resolvedLast24h: 2,
     provenance: {
       sourceType: 'OPERATIONAL_RECORD',
-      sourceName: 'SardiSaathi Incident Store (Demo)',
+      sourceName: 'Raahat Incident Store (Demo)',
       observedAt: '2026-12-17T20:30:00.000Z',
       updatedAt: '2026-12-17T20:30:00.000Z',
       areaId: DEMO_AREA_ID,
@@ -93,7 +93,7 @@ export const DEMO_INTELLIGENCE_OVERVIEW_FIXTURE: IntelligenceOverviewResponse = 
     staleInventoryShelters: 0,
     provenance: {
       sourceType: 'OPERATIONAL_RECORD',
-      sourceName: 'SardiSaathi Shelter Registry (Demo)',
+      sourceName: 'Raahat Shelter Registry (Demo)',
       observedAt: '2026-12-17T20:25:00.000Z',
       updatedAt: '2026-12-17T20:30:00.000Z',
       areaId: DEMO_AREA_ID,

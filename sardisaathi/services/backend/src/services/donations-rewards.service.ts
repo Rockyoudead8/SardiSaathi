@@ -621,7 +621,7 @@ export class DonationsRewardsService {
   getRewardsCatalogue(): RewardsCatalogueResponse {
     return {
       demoPolicyNotice:
-        'All rewards shown are simulated hackathon demo items (demoOnly=true). SardiSaathi has no active commercial brand partnerships or coupon redemption.',
+        'All rewards shown are simulated hackathon demo items (demoOnly=true). Raahat has no active commercial brand partnerships or coupon redemption.',
       items: DEMO_REWARDS_CATALOGUE_FIXTURE,
     };
   }

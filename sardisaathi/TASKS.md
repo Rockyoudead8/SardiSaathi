@@ -1,5 +1,7 @@
 # SardiSaathi implementation status
 
+- Raahat UI: the Gemini citizen, volunteer and admin workflows use the Trueno typeface and blue/ink palette from `main`. The demo role selector was checked at 320, 390, 768 and 1440 pixels.
+
 ## Citizen demo updates
 
 - [x] Link Seva Points from Donations and Tracking, show the account balance and activity, and label brand offer concepts as non-redeemable.

@@ -68,7 +68,7 @@ export function getMockIntelligenceOverview(
         .length,
       provenance: {
         sourceType: 'OPERATIONAL_RECORD',
-        sourceName: 'SardiSaathi Mock Volunteer Store',
+        sourceName: 'Raahat Mock Volunteer Store',
         observedAt: base.updatedAt,
         updatedAt: base.updatedAt,
         areaId,

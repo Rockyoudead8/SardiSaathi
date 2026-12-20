@@ -10,7 +10,7 @@ class ReliefConversation:
     """Keep natural-language reasoning separate from guarded browser mutations."""
 
     def __init__(self, model: Model, read, volunteer: bool, preferred_language: str):
-        role = "Seva, the SardiSaathi volunteer assistant" if volunteer else "Saathi, the SardiSaathi citizen assistant"
+        role = "Seva, the Raahat volunteer assistant" if volunteer else "Saathi, the Raahat citizen assistant"
         tools = self._volunteer_tools(read) if volunteer else self._citizen_tools(read)
         self.agent = Agent(
             model=model,
@@ -37,7 +37,7 @@ class ReliefConversation:
             and backend success. Never assign priority or tell the user help is coming. For danger,
             unconsciousness or serious breathing difficulty immediately advise calling 112; do not
             diagnose or imply it was dispatched. If there is no tool for information or an action,
-            be honest and guide the caller to relevant SardiSaathi support, without pretending you
+            be honest and guide the caller to relevant Raahat support, without pretending you
             already did it. Medical advice, unrelated trivia, personal contacts, money, rewards
             mutation and unrelated chat are outside scope; decline politely and redirect once.
 

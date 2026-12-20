@@ -222,7 +222,7 @@ export class IntelligenceService {
         isStale: true,
         provenance: {
           sourceType: 'SYSTEM_ESTIMATE',
-          sourceName: 'SardiSaathi Fallback (Weather Provider Unavailable)',
+          sourceName: 'Raahat Fallback (Weather Provider Unavailable)',
           observedAt: nowIso,
           updatedAt: nowIso,
           areaId: area.areaId,
@@ -357,7 +357,7 @@ export class IntelligenceService {
           availableShelterBeds,
           provenance: {
             sourceType: 'OPERATIONAL_RECORD',
-            sourceName: 'SardiSaathi Area Risk Aggregator',
+            sourceName: 'Raahat Area Risk Aggregator',
             observedAt: nowIso,
             updatedAt: nowIso,
             areaId: area.areaId,
@@ -429,7 +429,7 @@ export class IntelligenceService {
       provenance: {
         sourceType:
           verifiedActive > 0 && reportedUnverified === 0 ? 'VERIFIED_REPORT' : 'OPERATIONAL_RECORD',
-        sourceName: 'SardiSaathi Incident Store',
+        sourceName: 'Raahat Incident Store',
         observedAt: nowIso,
         updatedAt: nowIso,
         areaId: area.areaId,
@@ -470,7 +470,7 @@ export class IntelligenceService {
       staleInventoryShelters,
       provenance: {
         sourceType: 'OPERATIONAL_RECORD',
-        sourceName: 'SardiSaathi Verified Shelters',
+        sourceName: 'Raahat Verified Shelters',
         observedAt: nowIso,
         updatedAt: nowIso,
         areaId: area.areaId,
@@ -603,7 +603,7 @@ export class IntelligenceService {
       unassignedTasks: tasks.filter((t) => t.status === 'AVAILABLE').length,
       provenance: {
         sourceType: 'OPERATIONAL_RECORD',
-        sourceName: 'SardiSaathi Volunteer & Task Registry',
+        sourceName: 'Raahat Volunteer & Task Registry',
         observedAt: nowIso,
         updatedAt: nowIso,
         areaId: area.areaId,
