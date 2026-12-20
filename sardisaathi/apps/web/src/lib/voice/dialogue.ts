@@ -116,7 +116,12 @@ const cancel = /^(no|cancel|stop|start over|never mind|nahi|नहीं|रद�
 const danger = /unsafe|blocked|danger|khatra|खतरा|असुरक्षित|रुकावट/i;
 const unknownCount = /don['’]?t know|do not know|not sure|unknown|पता नहीं/i;
 const countOf = (t: string) => t.split(/\s+/).map(spokenCount).find(Boolean);
-type Pending = { summary: string; expiresAt: number; execute: () => Promise<Answer> };
+type Pending = {
+  summary: string;
+  expiresAt: number;
+  photoObjectKey?: string;
+  execute: (photoObjectKey?: string) => Promise<Answer>;
+};
 type Offer = 'donate' | 'demand' | 'food' | 'shelter';
 const schemaVersion = 2;
 const retention = 15 * 60 * 1000;
@@ -548,6 +553,16 @@ export class Dialogue {
       recent: this.history.slice(-6),
     };
   }
+  async confirmWithPhoto(getKey: () => Promise<string>) {
+    const pending = this.pending;
+    if (!pending || this.busy || this.closed || Date.now() >= pending.expiresAt || !['report', 'donate'].includes(this.flow))
+      throw Error('Review your current report or donation before adding a photo.');
+    const photoObjectKey = await getKey();
+    if (this.pending !== pending || this.busy || this.closed || Date.now() >= pending.expiresAt)
+      throw Error('The draft changed. Review the details before confirming.');
+    pending.photoObjectKey = photoObjectKey;
+    return this.confirm();
+  }
   async confirm() {
     return this.turn(this.say('confirm', 'हाँ'));
   }
@@ -857,7 +872,7 @@ export class Dialogue {
         let answer: Answer;
         try {
           voiceEvent(this.turnId, 'tool', 'confirmed_write');
-          answer = await p.execute();
+          answer = await p.execute(p.photoObjectKey);
         } catch (error) {
           // A definitive rejection is not an unknown outcome. A timeout remains unresolved.
           if (error instanceof ApiClientError && error.status >= 400 && error.status < 500)
@@ -1556,8 +1571,8 @@ export class Dialogue {
       };
       return this.review(
         `${d.quantity} ${human(d.condition)} ${human(d.category)}, ${human(this.method)}, ${this.place}`,
-        async () => {
-          const receipt = await relief(s).donate(body);
+        async (photoObjectKey) => {
+          const receipt = await relief(s).donate({ ...body, photoObjectKey });
           return {
             receipt,
             say: this.say(
@@ -1637,8 +1652,8 @@ export class Dialogue {
         `Report ${label} ${total} at ${this.place}${includesShelter ? '. This requests help and does not reserve a bed' : ''}`,
         `${this.place} में ${total} ${label} की रिपोर्ट भेजूँ${includesShelter ? '। इस अनुरोध से बिस्तर बुक नहीं होगा' : ''}`,
       ),
-      async () => {
-        const receipt = await relief(s).report(body);
+      async (photoObjectKey) => {
+        const receipt = await relief(s).report({ ...body, photoObjectKey });
         return {
           receipt,
           say: this.say(

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { Room } from 'livekit-client';
-import { Check, ChevronDown, Mic, MicOff, Pencil, Phone, PhoneOff, Volume2, X } from 'lucide-react';
+import { ArrowUp, AudioLines, Check, ChevronDown, Copy, MessageCircle, Mic, MicOff, Pencil, Phone, PhoneOff, Volume2, X } from 'lucide-react';
 import { AREA_OPTIONS, useSession } from '@/lib/auth/session';
 import { Dialogue, parseHint, requestedLanguage, type Answer, type Draft, type Hint } from '@/lib/voice/dialogue';
 import { dutyCommand } from '@/lib/voice/operations';
@@ -11,7 +11,8 @@ import { isCompound } from '@/lib/voice/planner';
 import { voiceEvent } from '@/lib/voice/diagnostics';
 import { Receipt, type ReceiptData } from './Submission';
 import { human, Tag, time } from './Workspace';
-import type { Language } from '@/lib/voice/speech';
+import { upload, type Language } from '@/lib/voice/speech';
+import { ChatAttachments, PhotoChip } from './ChatAttachments';
 import { captionStream } from '@/lib/voice/transcript';
 import { conversationIntent } from '@/lib/voice/conversation';
 
@@ -186,7 +187,8 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
   const [message, setMessage] = useState('');
   const [transcript, setTranscript] = useState('');
   const [partial, setPartial] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [photo, setPhoto] = useState<File>();
   const [editingId, setEditingId] = useState<string>();
   const [lines, setLines] = useState<Line[]>([]);
   const [last, setLast] = useState<Answer>();
@@ -252,6 +254,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
     setTranscript('');
     setMessage('Session ended. Continue below with text or the manual form.');
     setEditingId(undefined);
+    setPhoto(undefined);
   }
   function begin() {
     let storage: Storage | undefined;
@@ -293,7 +296,10 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
         return [...prev, ...(hasUser ? [] : [{ role: 'You' as const, text }]), response].slice(-40);
       });
     else setLines((prev) => [...prev, response].slice(-40));
-    if (result.receipt) setReceipt(result.receipt);
+    if (result.receipt) {
+      setReceipt(result.receipt);
+      setPhoto(undefined);
+    }
     setPhase(
       result.failed
         ? result.writeFailed ? 'error' : 'lookup-error'
@@ -338,13 +344,20 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
     }
   }
   async function action(run: () => Promise<Answer>) {
-    if (!active.current || preparing.current) return;
+    const d = active.current;
+    if (!d || preparing.current) return;
     preparing.current = true;
     setBusy(true);
     setPhase('working');
     setMessage('');
     try {
-      respond(active.current, await run());
+      respond(d, await run());
+    } catch (err) {
+      if (active.current === d) {
+        setMessage(err instanceof Error ? err.message : 'Could not complete that action. Check the draft and try again.');
+        setPhase(last?.pending ? 'review' : 'typing');
+        setBusy(false);
+      }
     } finally {
       preparing.current = false;
     }
@@ -579,6 +592,18 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
     }
   }
   const activeSession = mode !== 'idle';
+  const suggestions = volunteer ? ['Show my assignments', 'Am I on duty?'] : ['Find nearby shelters', 'How can I donate supplies?'];
+  function prepareMessage(text: string) {
+    const field = input.current;
+    if (!field) return;
+    const combined = [field.value.trim(), text].filter(Boolean).join('\n');
+    if (combined.length > 1000) {
+      setMessage('This would exceed 1,000 characters. Shorten your message or file first.');
+      return;
+    }
+    field.value = combined;
+    field.focus();
+  }
 
   return (
     <section
@@ -587,10 +612,10 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
     >
       <div className="between agent-header">
         <div className={`agent-avatar ${phase}`}>
-          <Mic size={23} aria-hidden />
+          <AudioLines size={28} aria-hidden />
         </div>
         <div className="agent-title">
-          <small>YOUR {volunteer ? 'VOLUNTEER' : 'CITIZEN'} ASSISTANT</small>
+          <small>RAAHAT VOICE · {volunteer ? 'FIELD ASSISTANT' : 'CITIZEN ASSISTANT'}</small>
           <h2>{agentName}</h2>
           <p>
             {volunteer
@@ -612,16 +637,16 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
             </span>
             <span>English · हिन्दी · Hinglish</span>
           </div>
-          <div className="agent-note">
-            <span>Speak naturally. {agentName} remembers what you share in this conversation.</span>
-            <span>
+          <details className="agent-note">
+            <summary>About this conversation</summary>
+            <p>
               Audio is processed by Gnani. Please keep private names, phone numbers and tracking
               tokens out of the call.
-            </span>
+            </p>
             <small>{s.apiMode === 'mock' ? 'Local workspace · simulated relief service. ' : ''}
               {s.isAuthenticated ? 'Drafts resume in this tab for 15 minutes. End session to clear.' :
                 'Guest conversations stay on this screen only.'}</small>
-          </div>
+          </details>
           {!activeSession ? (
             <div className="agent-start stack">
               <label>
@@ -634,7 +659,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
               </label>
               <div className="agent-actions">
                 <button className="primary" onClick={connect}>
-                  <Phone size={17} />
+                  <Mic size={17} />
                   Start voice call
                 </button>
                 <button
@@ -645,6 +670,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
                     setPhase('typing');
                   }}
                 >
+                  <MessageCircle size={17} />
                   Use text instead
                 </button>
               </div>
@@ -656,7 +682,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
           ) : (
             <>
               <div className={`agent-orb ${muted ? 'muted' : ''} ${phase}`}>
-                {muted ? <MicOff size={29} aria-hidden /> : <Mic size={29} aria-hidden />}
+                {mode === 'text' ? <MessageCircle size={29} aria-hidden /> : muted ? <MicOff size={29} aria-hidden /> : <Mic size={29} aria-hidden />}
                 <div>
                   <b>
                     {mode === 'text' && ['listening', 'speaking', 'connecting'].includes(phase)
@@ -670,11 +696,11 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
                       ? muted
                         ? 'Microphone muted'
                          : phase === 'connecting' ? 'Waiting for the voice service' : 'Voice conversation'
-                      : 'Text mode · offline interpretation · same draft'}
+                      : 'Text chat · your draft stays with you'}
                   </small>
                 </div>
               </div>
-               {transcript && <p className="agent-partial" role="status">{partial ? 'Hearing' : 'Heard'}: “{transcript}”</p>}
+               {transcript && <p className="agent-partial" role="status"><strong>{partial ? 'Live caption' : 'You said'}</strong> {transcript}</p>}
               {lines.length > 0 && (
                 <div
                   className="agent-transcript"
@@ -687,6 +713,13 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
                     <p key={i} className={line.role === 'You' ? 'agent-user' : ''}>
                       <b>{line.role}</b>
                       {line.text}
+                      {line.role !== 'You' && i === lines.length - 1 && (
+                        <button type="button" className="chat-copy" aria-label="Copy latest reply"
+                          title="Copy latest reply" onClick={async () => {
+                            try { await navigator.clipboard.writeText(line.text); setMessage('Reply copied.'); }
+                            catch { setMessage('Select the reply text to copy it.'); }
+                          }}><Copy size={14} aria-hidden="true" /> Copy</button>
+                      )}
                     </p>
                   ))}
                 </div>
@@ -728,10 +761,12 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
                     <button
                       className="primary"
                       disabled={busy}
-                      onClick={() => action(() => active.current!.confirm())}
+                      onClick={() => action(() => photo && (last.reviewKind === 'report' || last.reviewKind === 'donate')
+                        ? active.current!.confirmWithPhoto(() => upload(s, photo, last.reviewKind === 'report' ? 'REPORT_PHOTO' : 'DONATION_PHOTO'))
+                        : active.current!.confirm())}
                     >
                       <Check size={17} />
-                      Confirm
+                      {photo && !volunteer ? 'Confirm with photo' : 'Confirm'}
                     </button>
                     <button
                       className="quiet"
@@ -897,19 +932,41 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
                   }
                 }}
               >
-                <input
+                {photo && <div className="chat-photo-row">
+                  <PhotoChip file={photo} disabled={busy} onRemove={() => setPhoto(undefined)} />
+                  <small>Choose “Confirm with photo” on a report or donation to send it privately. The assistant does not analyse images.</small>
+                </div>}
+                <label className="chat-composer-label" htmlFor={`chat-${agentName}`}>Message {agentName}</label>
+                <textarea
                   ref={input}
+                  id={`chat-${agentName}`}
+                  rows={2}
                   required
                   name="message"
                   aria-label="Conversation message"
                   maxLength={1000}
-                  placeholder={busy ? 'Checking your request…' : 'Type your message…'}
+                  placeholder={busy ? 'Checking your request…' : `Ask ${agentName} a question…`}
                   disabled={busy}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
                 />
-                <button className="primary" disabled={busy}>
+                <div className="chat-toolbar">
+                  <ChatAttachments disabled={busy} onText={prepareMessage} onNotice={setMessage}
+                    onPhoto={volunteer ? undefined : (file) => { setPhoto(file); setMessage(''); }} />
+                  <button className="primary" disabled={busy}>
+                   <ArrowUp size={17} aria-hidden="true" />
                    {editingId ? 'Apply correction' : 'Send reply'}
-                </button>
+                  </button>
+                </div>
               </form>
+              {lines.length === 1 && <div className="chat-suggestions" aria-label="Suggested questions">
+                {suggestions.map(text => <button key={text} className="quiet" disabled={busy} type="button"
+                  onClick={() => prepareMessage(text)}>{text}</button>)}
+              </div>}
             </>
           )}
           {message && (

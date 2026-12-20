@@ -1,5 +1,7 @@
 # SardiSaathi implementation status
 
+- Saathi and Seva share the updated voice panel, live captions, conversation bubbles and editable text-file import. Citizens can include a private photo when confirming a report or donation; volunteers attach evidence to a selected assignment.
+
 - Raahat UI: the Gemini citizen, volunteer and admin workflows use the Trueno typeface and blue/ink palette from `main`. The demo role selector was checked at 320, 390, 768 and 1440 pixels.
 
 ## Citizen demo updates

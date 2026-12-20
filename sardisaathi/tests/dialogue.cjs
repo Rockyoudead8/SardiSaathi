@@ -12,6 +12,14 @@ async function operationalChecks(s) {
   assert.equal(offers.review, review.review);
   assert.match(offers.say, /cannot be redeemed/);
   const before = MOCK_INCIDENTS.length;
+  const photoDraft = new Dialogue(s, false, 'en');
+  assert((await photoDraft.turn('Two people need blankets near Civil Lines')).pending);
+  let finishUpload;
+  const attaching = photoDraft.confirmWithPhoto(() => new Promise(resolve => { finishUpload = resolve; }));
+  await photoDraft.cancel();
+  finishUpload('evidence/test-photo.png');
+  await assert.rejects(attaching, /draft changed/);
+  assert.equal(MOCK_INCIDENTS.length, before);
   for (const phrase of ['There is immediate danger here', 'यहाँ खतरा है', 'hum khatre mein hain']) {
     const answer = await citizen.turn(phrase);
     assert(answer.danger && !answer.pending);
