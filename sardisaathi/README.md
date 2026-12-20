@@ -8,18 +8,20 @@ Use Node.js 22 and npm. From the folder with this README, run
 
 ```sh
 npm ci
-npm run demo
+npm run demo:expanded
 ```
 
-Open [the app](http://127.0.0.1:3000/) and select **Admin** in the demo role menu. Keep **North Delhi** selected to see seeded records. No AWS credentials or environment file are required. The local HTTP API runs at `http://127.0.0.1:4000`. It uses the same handlers as Lambda with an in-memory store. Restarting the backend resets all demo changes. Use synthetic data only.
+Open [the app](http://127.0.0.1:3000/) and select **Admin** in the demo role menu. All four areas have seeded records. No AWS credentials or environment file are required for the seeded demo. The local HTTP API runs at `http://127.0.0.1:4000`. It uses the same handlers as Lambda with an in-memory store. Restarting the backend resets all demo changes. Use synthetic data only.
 
 Weather comes from Open-Meteo when available. Leaflet loads OpenStreetMap tiles over the internet. The weather card labels its source and time. Stale or missing weather suppresses new threshold alerts. Demo records do not represent live assistance. The browser never caches private reports for offline use.
 
 [Desktop overview](docs/screenshots/overview.png) · [Mobile overview](docs/screenshots/mobile.png) · [Public home](docs/screenshots/public.png)
 
-`npm run demo` builds the pages before serving them, avoiding first-click compilation. To restart that same local build without compiling again, use `npm run demo:start`. After editing the app, run `npm run demo` to refresh the build, or use `npm run dev` for Turbopack hot reload. The launchers use the same ports; run one at a time.
+The demo builds the pages before serving them, avoiding first-click compilation. To restart the same build with the shared data, use `npm run demo:start -- --expanded`. After editing the app, rebuild with `npm run demo:expanded`, or use `npm run dev` for Turbopack hot reload. The launchers use the same ports; run one at a time.
 
-To use the expanded Raahat demo dataset, set `RAAHAT_LOCAL_SEED_FILE` to the absolute path of a synthetic snapshot before starting the demo. To generate a new snapshot on Windows from this directory:
+`npm run demo:expanded` loads the shared [Raahat snapshot](demo/raahat-neighbourhood-seed.json). It includes 30 days of synthetic activity across all four areas; **Admin → Analytics** labels simulated traffic separately. Use `npm run demo` for the smaller default fixtures.
+
+To use a different synthetic snapshot, set `RAAHAT_LOCAL_SEED_FILE` to its absolute path before starting the demo. To generate a fresh snapshot on Windows from this directory:
 
 ```powershell
 npm run contracts
@@ -28,8 +30,6 @@ node --import tsx services/backend/src/seeds/raahat-fixtures.ts $env:RAAHAT_LOCA
 npm run demo
 ```
 
-The expanded snapshot replaces the small default fixtures for that run. It includes 30 days of synthetic activity across all four areas; the analytics page labels the simulated traffic separately.
-
 ## Demo walkthrough
 
 1. From the public or Citizen home choose **Report a need**. Try “बाहर एक बुजुर्ग को कंबल चाहिए” with Hindi speech or type it and select **Suggest needs from description**. Enter a general location and count, review and confirm. Copy both receipt values before leaving. Under **Track status**, paste both into Reference or enter them separately.
@@ -37,7 +37,7 @@ The expanded snapshot replaces the small default fixtures for that run. It inclu
 3. As Volunteer, mark yourself on duty and open **Available tasks** on the shift board. Choose a task, confirm acceptance, then open the assignment, start it and attach a synthetic photo. Return as Admin to review the evidence. Report, donation and evidence images use expiring links; the local API holds photos in memory until restart. The browser-only mock records a reference only.
 4. Open **Shelters** to update capacity or adjust stock. A negative quantity removes supplies. Add a reason for the audit log.
 5. As Citizen register two new blankets for pickup. As Admin, publish the pickup under **Donations**. As Volunteer, accept, start and record physical handover at the collection point. Submit evidence for task review. As Admin verify actual quantities and condition in **Donations**. Open **Seva Points** from Donations or Tracking as Citizen to see the credit and simulated offers. Anonymous donations earn no points.
-6. **Analytics** shows recent reports by day and priority, resource gaps, verified activity and a situation summary. Switch to East Delhi for an empty queue.
+6. **Analytics** shows recent reports by day and priority, resource gaps, verified activity and a situation summary. Switch to East Delhi to see results for another area.
 
 ## Verification
 

@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { readFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 const resolve = createRequire(import.meta.url).resolve;
 const start = (entry, args, cwd, env = {}) =>
   spawn(process.execPath, [resolve(entry), ...args], {
@@ -9,6 +10,7 @@ const start = (entry, args, cwd, env = {}) =>
     env: { ...process.env, ...env },
   });
 const demo = process.argv.includes('--demo');
+const expanded = process.argv.includes('--expanded');
 const webEnv = {
   ...(demo ? { SARDI_LOCAL_DEMO: '1' } : {}),
   NEXT_PUBLIC_API_BASE_URL: 'http://127.0.0.1:4000',
@@ -31,7 +33,12 @@ if (demo) {
     await writeFile(demoId, await readFile(buildId));
   }
 }
-const api = start('tsx/cli', demo ? ['src/dev-server.ts'] : ['watch', 'src/dev-server.ts'], 'services/backend', { PORT: '4000' });
+const api = start('tsx/cli', demo ? ['src/dev-server.ts'] : ['watch', 'src/dev-server.ts'], 'services/backend', {
+  PORT: '4000',
+  ...(expanded && !process.env.RAAHAT_LOCAL_SEED_FILE
+    ? { RAAHAT_LOCAL_SEED_FILE: fileURLToPath(new URL('./demo/raahat-neighbourhood-seed.json', import.meta.url)) }
+    : {}),
+});
 const web = start('next/dist/bin/next', [...(demo ? ['start'] : ['dev', '--turbopack']), '-H', '127.0.0.1', '-p', '3000'], 'apps/web', webEnv);
 function stop() {
   for (const child of [api, web]) if (!child.killed) child.kill();
