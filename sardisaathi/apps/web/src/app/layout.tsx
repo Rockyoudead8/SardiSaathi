@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import '@fontsource-variable/manrope';
 import 'leaflet/dist/leaflet.css';
 import './globals.css';
 import { AppShell } from '@/components/layout/AppShell';

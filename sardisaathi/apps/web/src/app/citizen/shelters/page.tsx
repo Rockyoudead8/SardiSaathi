@@ -119,20 +119,22 @@ export default function Shelters() {
                   {available > 0 && available < count && <small>Fewer beds than your group needs</small>}
                 </p>
                 {h.amenities.length > 0 && <p>{h.amenities.join(' · ')}</p>}
-                <small>{demo && 'Illustrative listing · '}Shelter record updated {time(h.updatedAt)}</small>
+                <small>Updated {time(h.updatedAt)}</small>
                 <div className="line">
                   <Link className="primary" href={{
                     pathname: shelterHelp.href,
                     query: { shelterId: h.shelterId, shelter: h.name, area: h.areaId, people: count },
                   }}>Request booking</Link>
-                  {demo ? (
-                    <details>
-                      <summary>Call information</summary>
-                      <p>Calling is unavailable for this illustrative listing.</p>
-                    </details>
-                  ) : h.publicPhone ? (
-                    <a className="quiet" href={`tel:${h.publicPhone}`}><Phone size={16} aria-hidden="true" /> Call now</a>
-                  ) : <small>No public number listed</small>}
+                  {h.publicPhone ? (
+                    <a className="quiet" href={`tel:${h.publicPhone}`} aria-label={`Call now: ${h.name}`}>
+                      <Phone size={16} aria-hidden="true" /> Call now
+                    </a>
+                  ) : (
+                    <div>
+                      <button type="button" className="quiet" disabled><Phone size={16} aria-hidden="true" /> Call now</button>
+                      <small>No phone number listed</small>
+                    </div>
+                  )}
                   {!demo && (
                     <a className="link" target="_blank" rel="noreferrer"
                       href={`https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}`}>Directions ↗</a>

@@ -74,7 +74,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     path.startsWith('/admin') && (!ops || !nav.some((n) => n[0] === page));
   return (
     <>
-      <SnowflakeCursor />
+      {(path === '/citizen/donations' || path === '/citizen/rewards') && <SnowflakeCursor />}
       <header className="top">
         <div className="wrap bar">
           <Link href="/" className="brand">
