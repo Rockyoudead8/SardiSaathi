@@ -31,10 +31,6 @@ export class LocalPhotoStorage extends StubEvidenceStorage {
     return this.photos.has(key) ? this.ticket(key, 'GET') : super.createPresignedDownloadUrl(key);
   }
 
-  override async hasTaskPhoto(key: string): Promise<boolean> {
-    return this.photos.has(key);
-  }
-
   async serve(id: string, req: IncomingMessage, res: ServerResponse) {
     const t = this.tickets.get(id);
     res.setHeader('Cache-Control', 'no-store');

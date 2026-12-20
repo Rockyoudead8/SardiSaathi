@@ -1,0 +1,141 @@
+.section {
+  --gap: 12px;
+  --gutter: clamp(12px, 2vw, 22px);
+  min-width: 0;
+  border: 1px solid #cbd9ee;
+  border-radius: var(--radius-surface);
+  background: radial-gradient(ellipse at top right, var(--blue-fill), transparent 62%),
+    var(--blue-tint);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px var(--gutter) 8px;
+}
+
+.header h2 {
+  color: var(--blue-deep);
+  font-size: clamp(1rem, 2vw, 1.25rem);
+}
+
+.header p {
+  margin-top: 2px;
+  color: var(--muted);
+  line-height: 1.4;
+  font-size: .8rem;
+}
+
+.badge, .icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 13px;
+}
+
+.badge {
+  width: 42px;
+  height: 42px;
+  background: var(--blue-deep);
+  color: white;
+}
+
+.header .toggle {
+  display: none;
+  margin-left: auto;
+  flex: none;
+  padding: 6px 12px;
+}
+
+.viewport {
+  container-type: inline-size;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--gutter);
+  padding: 5px var(--gutter) 14px;
+}
+
+.track, .list {
+  display: flex;
+  width: max-content;
+}
+
+.list {
+  gap: var(--gap);
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--gap) 0 0;
+}
+
+.list li {
+  flex: 0 0 auto;
+  width: clamp(240px, 28cqi, 340px);
+  scroll-snap-align: start;
+}
+
+.copy { display: none; }
+
+.card {
+  /* Keep the visually hidden link hint inside the carousel's scroll container. */
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  height: 100%;
+  gap: 10px;
+  padding: 12px;
+  background: var(--paper);
+  border: 1px solid #d0dcee;
+  border-radius: var(--radius-box);
+  color: var(--blue-deep);
+}
+
+.card:hover, .card:focus-visible { border-color: var(--blue); }
+.card:hover strong { text-decoration: underline; }
+.card:focus-visible { outline-offset: -3px; }
+
+.icon {
+  width: 36px;
+  height: 36px;
+  background: var(--blue-panel);
+  color: var(--blue);
+}
+
+.details { flex: 1; }
+.details strong { display: block; font-size: .88rem; }
+.details small { margin-top: 3px; line-height: 1.4; }
+.arrow { flex: none; color: var(--blue); }
+
+@media (max-width: 700px) {
+  .list li { width: min(82cqi, 290px); }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .header .toggle { display: inline-flex; }
+
+  .section[data-paused='false'] .viewport:not(:has(:focus-visible)) {
+    overflow: clip;
+    scroll-snap-type: none;
+    mask-image: linear-gradient(to right, transparent, black 12px, black calc(100% - 18px), transparent);
+  }
+
+  .section[data-paused='false'] .viewport:not(:has(:focus-visible)) .copy {
+    display: flex;
+  }
+
+  .section[data-paused='false'] .viewport:not(:has(:focus-visible)) .track {
+    animation-name: resource-marquee;
+    animation-duration: 36s;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  .viewport:hover .track, .viewport:focus-within .track {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes resource-marquee {
+  to { transform: translateX(-50%); }
+}

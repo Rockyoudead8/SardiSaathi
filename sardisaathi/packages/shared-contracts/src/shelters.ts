@@ -21,6 +21,7 @@ export interface ShelterPublicView {
   occupiedBeds: number;
   availableBeds: number;
   amenities: string[];
+  publicPhone?: string;
   updatedAt: string;
   isSyntheticDemo?: boolean;
 }
@@ -41,6 +42,7 @@ export interface CreateShelterRequest {
   operatingStatus?: ShelterOperatingStatus;
   verified?: boolean;
   amenities?: string[];
+  publicPhone?: string;
   initialInventory?: Array<{ itemCategory: string; quantity: number; unit: string }>;
 }
 
@@ -51,6 +53,7 @@ export interface UpdateShelterRequest {
   occupiedBeds?: number;
   verified?: boolean;
   amenities?: string[];
+  publicPhone?: string | null;
 }
 
 export interface UpdateShelterInventoryRequest {

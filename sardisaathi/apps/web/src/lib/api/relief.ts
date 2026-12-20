@@ -75,12 +75,8 @@ export function relief(s: SessionState) {
       : requestJson<VolunteerProfile>('/volunteers/profile', s, write({ available }, 'PUT')),
     accept: (id: string, explicitConfirmation: true) =>
       task(id, 'accept', { explicitConfirmation }),
-    progress: (
-      id: string,
-      status: 'IN_PROGRESS' | 'REASSIGNMENT_REQUESTED',
-      note?: string,
-      handoffBlockReason?: UpdateTaskStatusRequest['handoffBlockReason'],
-    ) => task(id, 'status', { status, note, handoffBlockReason }),
+    progress: (id: string, status: 'IN_PROGRESS' | 'REASSIGNMENT_REQUESTED', note?: string) =>
+      task(id, 'status', { status, note }),
     complete: (id: string, body: CompleteTaskRequest) => task(id, 'complete', body),
   };
 }

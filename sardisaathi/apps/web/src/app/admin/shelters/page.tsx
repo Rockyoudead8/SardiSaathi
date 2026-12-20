@@ -14,6 +14,9 @@ import {
   Empty,
 } from '@/components/shared/Workspace';
 import type { ShelterOperatingStatus } from '@sardisaathi/shared-contracts';
+
+const phonePattern = String.raw`\+?[0-9]{7,15}`;
+
 export default function Shelters() {
   const { s, data, run, busy, feedback } = useData(shelters);
   const admin = canDispatch(s.role);
@@ -30,6 +33,7 @@ export default function Shelters() {
                   areaId: s.areaId,
                   name: field(f, 'name'),
                   approximateAddress: field(f, 'address'),
+                  publicPhone: field(f, 'publicPhone') || undefined,
                   capacityBeds: Number(field(f, 'capacity')),
                   lat: Number(field(f, 'lat')),
                   lng: Number(field(f, 'lng')),
@@ -41,6 +45,8 @@ export default function Shelters() {
         >
           <Input name="name" label="Name" minLength={2} />
           <Input name="address" label="Approximate address" minLength={3} />
+          <Input name="publicPhone" label="Public shelter phone (optional)" required={false}
+            type="tel" pattern={phonePattern} placeholder="+91 followed by the number" />
           <Input name="lat" type="number" label="Latitude" step="any" min={-90} max={90} />
           <Input name="lng" type="number" label="Longitude" step="any" min={-180} max={180} />
           <Input name="capacity" type="number" label="Beds" min={1} max={2000} />
@@ -74,9 +80,10 @@ export default function Shelters() {
                       operatingStatus: field(f, 'status') as ShelterOperatingStatus,
                       capacityBeds: +field(f, 'capacity'),
                       occupiedBeds: +field(f, 'used'),
+                      publicPhone: field(f, 'publicPhone') || null,
                       ...(admin ? { verified: f.has('verified') } : {}),
                     }),
-                  'Capacity updated',
+                  'Shelter details updated',
                 )
               }
             >
@@ -98,6 +105,8 @@ export default function Shelters() {
                 name="capacity"
                 label="Capacity"
               />
+              <Input name="publicPhone" label="Public shelter phone (optional)" required={false}
+                type="tel" pattern={phonePattern} defaultValue={h.publicPhone} />
               <Input
                 type="number"
                 min={0}
@@ -111,7 +120,7 @@ export default function Shelters() {
                   <input name="verified" type="checkbox" defaultChecked={h.verified} /> Verified
                 </label>
               )}
-              <button className="primary">Save capacity</button>
+              <button className="primary">Save shelter details</button>
             </Form>
             {'inventory' in h && (
               <>

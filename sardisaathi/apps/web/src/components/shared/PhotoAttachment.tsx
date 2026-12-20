@@ -3,10 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera } from 'lucide-react';
 import { useSession } from '@/lib/auth/session';
 import { upload } from '@/lib/voice/speech';
-import { PhotoCamera } from './PhotoCamera';
 
-export function usePhotoAttachment(purpose: 'REPORT_PHOTO' | 'DONATION_PHOTO' | 'TASK_EVIDENCE') {
-  const handoff = purpose === 'TASK_EVIDENCE';
+export function usePhotoAttachment(purpose: 'REPORT_PHOTO' | 'DONATION_PHOTO') {
   const session = useSession();
   const [file, select] = useState<File>();
   const [preview, setPreview] = useState('');
@@ -21,24 +19,13 @@ export function usePhotoAttachment(purpose: 'REPORT_PHOTO' | 'DONATION_PHOTO' | 
   }, [file]);
   return {
     picker: (
-      <div className={handoff ? 'stack' : undefined}>
-        {handoff && (
-          <PhotoCamera onCapture={(image) => {
-            if (inputRef.current) {
-              inputRef.current.value = '';
-              inputRef.current.setCustomValidity('');
-            }
-            select(image);
-          }} />
-        )}
+      <div>
         <label>
           <span className="line">
-            <Camera size={18} />
-            {handoff ? 'Choose an existing photo · up to 5 MB' : 'Add a photo (optional)'}
+            <Camera size={18} /> Add a photo (optional)
           </span>
           <input
             ref={inputRef}
-            name={handoff ? 'photo' : undefined}
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={(e) => {
@@ -61,7 +48,7 @@ export function usePhotoAttachment(purpose: 'REPORT_PHOTO' | 'DONATION_PHOTO' | 
             {session.apiMode === 'mock'
               ? 'Simulated attachment.'
               : session.isDemoAuthMode
-                ? 'Private demo photo · cleared on server restart.'
+                ? 'Private local photo · cleared on server restart.'
                 : 'Private · for relief coordination.'}
           </small>
         </label>
@@ -70,10 +57,7 @@ export function usePhotoAttachment(purpose: 'REPORT_PHOTO' | 'DONATION_PHOTO' | 
             type="button"
             className="link"
             onClick={() => {
-              if (inputRef.current) {
-                inputRef.current.value = '';
-                inputRef.current.setCustomValidity('');
-              }
+              if (inputRef.current) inputRef.current.value = '';
               select(undefined);
             }}
           >
@@ -84,15 +68,9 @@ export function usePhotoAttachment(purpose: 'REPORT_PHOTO' | 'DONATION_PHOTO' | 
     ),
     preview: file && (
       <figure>
-        {preview && (
-          // Keep the temporary photo in the browser.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            className={handoff ? 'handoff-photo' : 'attachment'}
-            src={preview}
-            alt={handoff ? 'Handoff photo preview' : 'Selected attachment'}
-          />
-        )}
+        {/* The preview is a temporary local blob, not a remote image. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {preview && <img className="attachment" src={preview} alt="Selected attachment" />}
         <figcaption>{file.name}</figcaption>
       </figure>
     ),
@@ -109,7 +87,7 @@ export function usePhotoAttachment(purpose: 'REPORT_PHOTO' | 'DONATION_PHOTO' | 
 export function PrivatePhoto({ url }: { url?: string }) {
   if (!url) return null;
   return url.startsWith('https://local-s3-stub.invalid/') ? (
-    <small>Photo attached · demo reference</small>
+    <small>Photo attached · local reference</small>
   ) : (
     <a className="link" href={url} target="_blank" rel="noreferrer">
       View private photo

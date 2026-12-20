@@ -83,7 +83,7 @@ describe('Cold Wave Intelligence caching, threshold alerts, provenance, and role
     expect(secondBody.weather.provenance.statusOrConfidence).toBe('STALE_FALLBACK');
   });
 
-  it('returns public-safe zone aggregates and verified shelters only on risk-map', async () => {
+  it('returns anonymous active volunteer counts but no help-needed locations on the public map', async () => {
     const { runtime, store } = createTestContext();
     await seedDemoData(store);
     const handler = buildIntelligenceHandler(runtime);
@@ -99,6 +99,7 @@ describe('Cold Wave Intelligence caching, threshold alerts, provenance, and role
     const body = JSON.parse(mapRes.body!);
     expect(body.zones).toHaveLength(1);
     expect(body.publicShelters).toHaveLength(1);
-    expect(body.privacyNote).toContain('Exact locations of vulnerable individuals are restricted');
+    expect(body.activeVolunteers).toEqual({ cells: [{ lat: 28.67, lng: 77.22, count: 1 }], withoutLocation: 0 });
+    expect(body.helpNeeded).toBeUndefined();
   });
 });

@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { apiClient as api } from '@/lib/api/client';
 import {
   useData,
-  ACTIVE_QUEUE_REFRESH_MS,
   queue,
   tasks,
   Panel,
@@ -16,11 +15,11 @@ import {
   Input,
   Form,
 } from '@/components/shared/Workspace';
-import { HANDOFF_BLOCK_REASONS, type PriorityLevel, type TaskType } from '@sardisaathi/shared-contracts';
+import type { TaskType } from '@sardisaathi/shared-contracts';
 export default function Dispatch() {
-  const { s, data, run, busy, feedback, live } = useData(async (s) => {
+  const { s, data, run, busy, feedback } = useData(async (s) => {
     const [people, jobs, reports] = await Promise.all([
-      api.listNearbyVolunteers(s, true),
+      api.listNearbyVolunteers(s),
       tasks(s),
       queue(s),
     ]);
@@ -29,55 +28,11 @@ export default function Dispatch() {
       jobs,
       reports: reports.filter((i) => i.status === 'ASSISTANCE_REQUIRED' && !i.assignedTaskId),
     };
-  }, ACTIVE_QUEUE_REFRESH_MS);
+  }, true);
   if (!data) return feedback;
-  const volunteerName = (id?: string) =>
-    data.people.find((person) => person.volunteerId === id)?.displayName ?? id ?? 'Awaiting volunteer';
-  const handoffs = data.jobs.filter((task) => task.incidentId && task.status === 'EVIDENCE_SUBMITTED');
-  const blocked = data.jobs.filter((task) => task.incidentId && task.status === 'REASSIGNMENT_REQUESTED');
-  const otherTasks = data.jobs.filter(
-    (task) => !task.incidentId || !['EVIDENCE_SUBMITTED', 'REASSIGNMENT_REQUESTED'].includes(task.status),
-  );
   return (
     <fieldset className="stack" disabled={busy}>
       {feedback}
-      <small role="status">{live ? 'Live updates connected' : 'Automatic refresh'}</small>
-      <div className="two handoff-queues">
-        <Panel title="Handoffs awaiting review">
-          {handoffs.map((task) => (
-            <div className="task stack" key={task.taskId}>
-              <strong>{task.title}</strong>
-              <small>
-                {human(task.priorityLevel)} priority · {volunteerName(task.assignedVolunteerId)}
-                {' · Submitted '}{time(task.updatedAt)}
-              </small>
-              <Link href={'/admin/incidents/' + task.incidentId} className="link">
-                Review handoff →
-              </Link>
-            </div>
-          ))}
-          {!handoffs.length && <Empty>No handoffs awaiting review.</Empty>}
-        </Panel>
-        <Panel title="Blocked handoffs">
-          {blocked.map((task) => {
-            const handoff = task.progressNotes.at(-1)?.handoff;
-            return (
-              <div className="task stack" key={task.taskId}>
-                <strong>{task.title}</strong>
-                <p>{handoff?.outcome === 'BLOCKED' ? HANDOFF_BLOCK_REASONS[handoff.reason] : 'Reassignment requested'}</p>
-                <small>
-                  {human(task.priorityLevel)} priority · {volunteerName(task.assignedVolunteerId)}
-                  {' · Reported '}{time(task.updatedAt)}
-                </small>
-                <Link href={'/admin/incidents/' + task.incidentId} className="link">
-                  Review blocked task →
-                </Link>
-              </div>
-            );
-          })}
-          {!blocked.length && <Empty>No blocked handoffs.</Empty>}
-        </Panel>
-      </div>
       <Panel title="Ready for dispatch">
         {data.reports.length ? (
           <IncidentRows items={data.reports} />
@@ -97,7 +52,6 @@ export default function Dispatch() {
                     api.createTask(s, {
                       areaId: s.areaId,
                       taskType: field(f, 'type') as TaskType,
-                      priorityLevel: field(f, 'priority') as PriorityLevel,
                       title: field(f, 'title'),
                       instructions: field(f, 'instructions'),
                     }),
@@ -108,7 +62,7 @@ export default function Dispatch() {
               <label>
                 Task type
                 <select name="type">
-                  {['ASSISTANCE', 'DONATION_DELIVERY', 'SHELTER_TRANSFER'].map(
+                  {['ASSISTANCE', 'DONATION_PICKUP', 'DONATION_DELIVERY', 'SHELTER_TRANSFER'].map(
                     (t) => (
                       <option key={t} value={t}>
                         {human(t)}
@@ -117,21 +71,13 @@ export default function Dispatch() {
                   )}
                 </select>
               </label>
-              <label>
-                Priority
-                <select name="priority" aria-label="Task priority" defaultValue="MEDIUM">
-                  {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((level) => (
-                    <option key={level} value={level}>{human(level)}</option>
-                  ))}
-                </select>
-              </label>
               <Input name="title" label="Title" minLength={3} maxLength={160} />
               <Input name="instructions" label="Instructions" minLength={5} maxLength={1500} />
               <button className="primary">Publish task</button>
             </Form>
           </details>
           <Panel title="Task board">
-            {otherTasks.map((j) => (
+            {data.jobs.map((j) => (
               <div className="task stack" key={j.taskId}>
                 <div className="between">
                   <strong>{j.title}</strong>
@@ -139,7 +85,9 @@ export default function Dispatch() {
                 </div>
                 <small>
                   {human(j.priorityLevel)} priority ·{' '}
-                  {volunteerName(j.assignedVolunteerId)}{' '}
+                  {data.people.find((p) => p.volunteerId === j.assignedVolunteerId)?.displayName ||
+                    j.assignedVolunteerId ||
+                    'Awaiting volunteer'}{' '}
                   · {time(j.updatedAt)}
                 </small>
                 <p>{j.instructions}</p>
@@ -175,7 +123,7 @@ export default function Dispatch() {
                           const task = await api.getTask(s, j.taskId);
                           if (!task.evidenceDownloadUrl) throw Error('Evidence unavailable');
                           if (task.evidenceDownloadUrl.startsWith('https://local-s3-stub.invalid/')) {
-                            alert('Demo evidence reference · ' + task.evidenceObjectKey);
+                            alert('Local evidence reference · ' + task.evidenceObjectKey);
                             return;
                           }
                           window.open(task.evidenceDownloadUrl, '_blank', 'noopener,noreferrer');
@@ -199,10 +147,10 @@ export default function Dispatch() {
                 </div>
               </div>
             ))}
-            {!otherTasks.length && <Empty>No other tasks in this area.</Empty>}
+            {!data.jobs.length && <Empty>No tasks in this area.</Empty>}
           </Panel>
         </div>
-        <Panel title="Volunteer availability">
+        <Panel title="Available volunteers">
           {data.people.map((p) => (
             <div key={p.volunteerId} className="row">
               <div>
@@ -212,13 +160,10 @@ export default function Dispatch() {
                   {p.resources.join(' · ')} · {time(p.updatedAt)}
                 </small>
               </div>
-              <div>
-                <strong>{p.available ? 'On duty' : 'Off duty'}</strong>
-                <small>{p.activeTaskCount} active</small>
-              </div>
+              <b>{p.activeTaskCount} active</b>
             </div>
           ))}
-          {!data.people.length && <Empty>No volunteers registered in this area.</Empty>}
+          {!data.people.length && <Empty>No volunteers available.</Empty>}
         </Panel>
       </div>
     </fieldset>

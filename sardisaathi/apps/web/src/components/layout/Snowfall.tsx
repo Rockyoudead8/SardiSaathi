@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 
 const flakeCount = 100;
 const flakes = Array.from({ length: flakeCount }, (_, index) => {
@@ -18,7 +18,9 @@ const flakes = Array.from({ length: flakeCount }, (_, index) => {
 
 export function Snowfall() {
   const [paused, setPaused] = useState(false);
-  const action = paused ? 'Let it snow' : 'Stop snow';
+  useEffect(() => {
+    try { setPaused(sessionStorage.getItem('raahat.snowfall') === 'off'); } catch { /* Storage is optional. */ }
+  }, []);
 
   return (
     <>
@@ -31,9 +33,13 @@ export function Snowfall() {
         type="button"
         className="snowfall-control"
         data-snowing={!paused}
-        aria-label={action}
-        title={action}
-        onClick={() => setPaused((current) => !current)}
+        aria-label="Snowfall"
+        aria-pressed={!paused}
+        title={paused ? 'Turn snowfall on' : 'Turn snowfall off'}
+        onClick={() => {
+          setPaused(!paused);
+          try { sessionStorage.setItem('raahat.snowfall', paused ? 'on' : 'off'); } catch { /* Storage is optional. */ }
+        }}
       >
         <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="m12 1 1 2.4 2.6.2-2 1.7.6 2.5L12 6.4 9.8 7.8l.6-2.5-2-1.7 2.6-.2L12 1Z" />

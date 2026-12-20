@@ -1,70 +1,53 @@
 'use client';
-import { Award } from 'lucide-react';
-import { Panel, time, useData, Empty } from '@/components/shared/Workspace';
+
+import Link from 'next/link';
+import { ArrowRight, Award, Coins, Gift, Snowflake } from 'lucide-react';
+import { RewardOffers } from '@/components/shared/RewardOffers';
+import { Empty, Panel, time, useData } from '@/components/shared/Workspace';
 import { relief } from '@/lib/api/relief';
+
 export default function Rewards() {
-  const { data, feedback } = useData(async (s) => {
-    const api = relief(s);
-    const [ledger, catalogue] = await Promise.all([
-      s.isAuthenticated ? api.ledger() : undefined,
-      api.catalogue(),
-    ]);
-    return { ledger, catalogue };
-  }, true);
-  if (!data) return feedback;
-  const { ledger, catalogue } = data;
+  const { data: ledger, feedback: ledgerFeedback, s } = useData(
+    async (session) => session.isAuthenticated ? relief(session).ledger() : null,
+    true,
+  );
+  const { data: catalogue, feedback: catalogueFeedback } = useData((session) => relief(session).catalogue());
+
   return (
     <div className="stack">
-      {feedback}
-      <div className="split">
-        <Panel title="SardiPoints">
-          {ledger ? (
-            <div className="stack">
-              <div className="voicebox between">
-                <strong className="text-3xl">{ledger.currentBalance} points</strong>
-                {ledger.entries.some((e) => e.pointsDelta > 0) && (
-                  <span className="line">
-                    <Award size={20} />
-                    Verified contributor
-                  </span>
-                )}
-              </div>
-              <small>Only verified contributions earn points. Points have no cash value.</small>
-              <h3>Points history</h3>
-              {ledger.entries.map((e) => (
-                <div className="row" key={e.transactionId}>
-                  <div>
-                    {e.reason}
-                    <small>
-                      {e.sourceDonationId} · {time(e.createdAt)}
-                    </small>
-                  </div>
-                  <b>
-                    {e.pointsDelta > 0 ? '+' : ''}
-                    {e.pointsDelta}
-                  </b>
-                </div>
-              ))}
-              {!ledger.entries.length && <Empty>No verified credits yet.</Empty>}
-            </div>
-          ) : (
-            <p>Sign in to view your points and history.</p>
+      <section className="points-hero" aria-label="Your Seva Points">
+        <div className="stack">
+          <span className="line"><Coins size={20} aria-hidden="true" /> Your Seva Points balance</span>
+          {ledger ? <strong className="points-total">{ledger.currentBalance.toLocaleString('en-IN')}</strong> : (
+            <p>{s.isAuthenticated ? 'Your balance will appear here.' : 'Sign in from the top bar to see your balance.'}</p>
           )}
-        </Panel>
-        <Panel title="Rewards catalogue" aside={<span className="demo">Simulated</span>}>
-          <small>Demo only · No real redemption or brand partnerships.</small>
-          {catalogue.items.map((i) => (
-            <div className="row" key={i.rewardId}>
-              <div>
-                <strong>{i.title}</strong>
-                <small>{i.description}</small>
-              </div>
-              <b>{i.pointsCost} pts</b>
+          <p>Earn points when a coordinator verifies the supplies you donated. Points have no cash value.</p>
+          <Link className="donate-cta" href="/citizen/donations">
+            <Snowflake size={19} aria-hidden="true" /> Donate supplies <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
+        <Gift className="points-art" size={112} aria-hidden="true" />
+      </section>
+      {s.isAuthenticated && ledgerFeedback}
+      <Panel title="Explore rewards">
+        <p>Illustrative offers only. The brands shown are not partners, and these offers cannot be redeemed.</p>
+        {catalogueFeedback}
+        {catalogue?.items.length ? <RewardOffers items={catalogue.items} balance={ledger?.currentBalance} /> :
+          catalogue && <Empty>No rewards listed.</Empty>}
+      </Panel>
+      <Panel title="Points activity" aside={<Award size={20} aria-hidden="true" />}>
+        {!s.isAuthenticated && <p>Sign in to view your points activity.</p>}
+        {ledger?.entries.map((entry) => (
+          <div className="row" key={entry.transactionId}>
+            <div>
+              <strong>{entry.reason}</strong>
+              <small>{entry.sourceDonationId && `${entry.sourceDonationId} · `}{time(entry.createdAt)}</small>
             </div>
-          ))}
-          {!catalogue.items.length && <Empty>No demo rewards listed.</Empty>}
-        </Panel>
-      </div>
+            <b>{entry.pointsDelta > 0 ? '+' : ''}{entry.pointsDelta}</b>
+          </div>
+        ))}
+        {ledger?.entries.length === 0 && <Empty>No verified credits yet.</Empty>}
+      </Panel>
     </div>
   );
 }

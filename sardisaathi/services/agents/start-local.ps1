@@ -5,12 +5,9 @@ $workerDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
 $defaultEnvFile = Join-Path $workerDirectory '..\..\apps\web\.env.local'
 $required = @('LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET', 'GNANI_API_KEY')
 
-if ($required.Where({ [string]::IsNullOrWhiteSpace((Get-Item "Env:$_" -ErrorAction SilentlyContinue).Value) }).Count) {
-  if (-not (Test-Path $defaultEnvFile -PathType Leaf)) {
-    throw 'Set the four voice environment variables or create apps/web/.env.local first.'
-  }
+if (Test-Path $defaultEnvFile -PathType Leaf) {
   foreach ($line in Get-Content $defaultEnvFile) {
-    if ($line -notmatch '^\s*(LIVEKIT_URL|LIVEKIT_API_KEY|LIVEKIT_API_SECRET|GNANI_API_KEY)\s*=') { continue }
+    if ($line -notmatch '^\s*(LIVEKIT_URL|LIVEKIT_API_KEY|LIVEKIT_API_SECRET|GNANI_API_KEY|GEMINI_API_KEY|VOICE_GEMINI_MODEL)\s*=') { continue }
     $pair = $line -split '=', 2
     $name = $pair[0].Trim()
     $value = $pair[1].Trim()
@@ -25,6 +22,10 @@ if ($required.Where({ [string]::IsNullOrWhiteSpace((Get-Item "Env:$_" -ErrorActi
   }
 }
 
+if ($env:VOICE_GEMINI_MODEL -and !$env:GEMINI_API_KEY) { throw 'Set GEMINI_API_KEY for Gemini reasoning.' }
+if ($required.Where({ $_ -ne 'GNANI_API_KEY' -and [string]::IsNullOrWhiteSpace((Get-Item "Env:$_" -ErrorAction SilentlyContinue).Value) }).Count) {
+  throw 'Configure the LiveKit environment variables before starting the worker.'
+}
 if ([string]::IsNullOrWhiteSpace($env:GNANI_API_KEY)) {
   $secure = $null
   try {

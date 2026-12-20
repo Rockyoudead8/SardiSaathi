@@ -29,7 +29,10 @@ import {
   human,
 } from '@/components/shared/Workspace';
 import { AreaMap } from '@/components/shared/AreaMap';
+import { Skyline } from '@/components/shared/Skyline';
 import { ReliefCall } from '@/components/shared/ReliefCall';
+import { CitizenActions } from '@/components/shared/ReliefNav';
+import { DelhiResources } from '@/components/shared/DelhiResources';
 import { useSession } from '@/lib/auth/session';
 import dynamic from 'next/dynamic';
 import type { IntelligenceOverviewResponse as Overview } from '@sardisaathi/shared-contracts';
@@ -44,8 +47,9 @@ function Weather({ info }: { info: Overview }) {
   return (
     <div className="weathergrid">
       <section className="weather">
+        <Skyline />
         <div className="weatherbody">
-          <div className="line weather-label">
+          <div className="line">
             <CloudMoon size={18} /> {p.areaLabel.split(' (')[0]} ·{' '}
             {p.granularity === 'REGIONAL_FALLBACK' ? 'Regional' : 'Area weather'}
           </div>
@@ -71,7 +75,7 @@ function Weather({ info }: { info: Overview }) {
           )}
           <small>
             {w.isStale && !unavailable ? 'Stale · ' : ''}
-            {p.isSyntheticDemo ? 'Demo weather' : p.sourceName} · {time(p.observedAt)}
+            {p.isSyntheticDemo ? 'Illustrative weather' : p.sourceName} · {time(p.observedAt)}
           </small>
         </div>
       </section>
@@ -97,7 +101,7 @@ function Weather({ info }: { info: Overview }) {
             <p>
               {w.isStale
                 ? 'Alerts are paused until fresh data is available.'
-                : 'The latest conditions are above the configured cold wave thresholds.'}
+                 : 'Current temperatures have not triggered a cold alert.'}
             </p>
           )}
         </div>
@@ -113,23 +117,11 @@ import { Gaps } from '@/components/shared/Insights';
 export default function Home() {
   const s = useSession();
   const volunteer = s.role === 'VOLUNTEER';
-  const citizen = s.role === 'CITIZEN' || s.role === 'PUBLIC';
-  return (
-    <div className="stack">
-      {citizen && (
-        <div className="relief">
-          <ReliefCall volunteer={false} />
-        </div>
-      )}
-      {volunteer && (
-        <>
-          <div className="relief"><ReliefCall volunteer /></div>
-          <TaskBoard view="mine" />
-        </>
-      )}
-      <AreaOverview />
-    </div>
-  );
+  return <div className="stack">
+    {volunteer && <div className="relief"><ReliefCall volunteer /></div>}
+    {volunteer && <TaskBoard view="mine" afterActions={<DelhiResources role={s.role} />} />}
+    <AreaOverview />
+  </div>;
 }
 function AreaOverview() {
   const intelligence = useData(async (s) => (await api.getIntelligenceOverview(s, !canDispatch(s.role))).data, true);
@@ -153,6 +145,8 @@ function AreaOverview() {
     };
   }, true);
   const info = intelligence.data;
+  const citizen = s.role === 'CITIZEN' || s.role === 'PUBLIC';
+  const activeAlerts = info?.alerts.filter(a => a.level !== 'INFO') ?? [];
   const { reports, people, gifts, beds, demand } = data ?? {};
   const stats = info?.incidentSummary,
     capacity = info?.shelterSummary,
@@ -186,6 +180,16 @@ function AreaOverview() {
   ] as const : [];
   return (
     <div className="stack">
+      {citizen && <>
+        {info && (info.weather.isStale || info.weather.temperatureC == null
+          ? <small>Local advisory · Awaiting fresh weather data</small>
+          : activeAlerts.length
+            ? activeAlerts.map(a => <div key={a.alertId} className={a.level === 'SEVERE' ? 'notice danger' : 'notice'}><b>{human(a.level)} cold alert: </b>{a.summary} · {time(a.provenance.observedAt)}</div>)
+            : <small>Local advisory · No active cold alerts · {time(info.weather.provenance.observedAt)}</small>)}
+        <CitizenActions />
+        <div className="relief"><ReliefCall volunteer={false} /></div>
+        <DelhiResources role={s.role} />
+      </>}
       {feedback}
       {intelligence.feedback}
       {info && <Weather info={info} />}
@@ -215,6 +219,7 @@ function AreaOverview() {
           </div>
         </>
       ) : null}
+      {admin && <DelhiResources role={s.role} />}
       <div className="split">
         {reports ? (
           <Panel title="Priority incidents" href="/admin/incidents">
@@ -222,7 +227,7 @@ function AreaOverview() {
           </Panel>
         ) : !admin && !vol && beds ? (
           <div id="shelters">
-            <Panel title="Local shelters">
+            <Panel title="Local shelters" href="/citizen/shelters">
               {beds.length ? (
                 beds.map((h) => (
                   <div className="row" key={h.shelterId}>
@@ -251,13 +256,13 @@ function AreaOverview() {
         </Panel>
       </div>
       {demand && (
-        <Panel title="Verified donation needs">
+        <Panel title="Verified donation needs" href="/citizen/donations">
           {demand.data.length ? (
             demand.data.map((d) => (
               <div className="row" key={d.demandId}>
                 <div>
                   <strong>{human(d.category)}</strong>
-                  <small>Verified demand · {time(d.updatedAt)}</small>
+                  <small>Requested by coordinators · {time(d.updatedAt)}</small>
                 </div>
                 <b>
                   {d.neededQuantity - d.fulfilledQuantity} {d.unit}
@@ -289,7 +294,7 @@ function AreaOverview() {
               {info.weather.isStale
                 ? 'Stale'
                 : info.weather.provenance.isSyntheticDemo
-                  ? 'Demo'
+                  ? 'Illustrative'
                   : 'Open-Meteo'}{' '}
               · {time(info.weather.provenance.observedAt, true)}
             </small>

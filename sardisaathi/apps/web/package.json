@@ -10,6 +10,7 @@
     "lint": "eslint src"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^5.1.0",
     "@sardisaathi/shared-contracts": "*",
     "leaflet": "^1.9.4",
     "livekit-client": "^2.26.3",

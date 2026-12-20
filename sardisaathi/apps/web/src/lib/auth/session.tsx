@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { UserRole } from '@sardisaathi/shared-contracts';
 import { forgetConversation } from '../voice/session';
 
@@ -19,6 +19,8 @@ export const AREA_OPTIONS: AreaOption[] = [
 export type ApiMode = 'api' | 'mock';
 
 export interface SessionState {
+  /** Only set on a Dialogue-owned copy; not an authentication or idempotency key. */
+  voiceTurnId?: string;
   role: UserRole;
   userId?: string;
   displayName: string;
@@ -35,13 +37,22 @@ export interface SessionState {
 
 const DEMO_USERS: Record<UserRole, { userId?: string; displayName: string }> = {
   PUBLIC: { displayName: 'Public Visitor' },
-  CITIZEN: { userId: 'citizen-demo-1', displayName: 'Meera (Demo Citizen)' },
-  VOLUNTEER: { userId: 'vol-demo-1', displayName: 'Aarav (Demo Volunteer)' },
-  NGO: { userId: 'ngo-demo-1', displayName: 'Relief NGO Coordinator (Demo)' },
-  ADMIN: { userId: 'admin-demo-1', displayName: 'Operations Admin (Demo)' },
+  CITIZEN: { userId: 'citizen-demo-1', displayName: 'Meera' },
+  VOLUNTEER: { userId: 'vol-demo-1', displayName: 'Aarav' },
+  NGO: { userId: 'ngo-demo-1', displayName: 'Relief NGO Coordinator' },
+  ADMIN: { userId: 'admin-demo-1', displayName: 'Operations Admin' },
 };
 
 const SessionContext = createContext<SessionState | null>(null);
+const demoRoleKey = 'sardi.demo.role';
+const demoAreaKey = 'sardi.demo.area';
+
+function saveDemoPreference(key: string, value?: string) {
+  try {
+    if (value === undefined) window.sessionStorage.removeItem(key);
+    else window.sessionStorage.setItem(key, value);
+  } catch { /* Demo still works when browser storage is unavailable. */ }
+}
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const base =
@@ -52,10 +63,26 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     !base ||
     (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base) &&
       process.env.NEXT_PUBLIC_AUTH_MODE !== 'cognito');
-  const [identity, setIdentity] = useState<{ role: UserRole; userId?: string; jwtToken?: string }>({
-    role: 'PUBLIC',
-  });
-  const [areaId, setAreaId] = useState(AREA_OPTIONS[0].areaId);
+  const [identity, setIdentity] = useState<{ role: UserRole; userId?: string; jwtToken?: string }>(
+    demo ? { role: 'CITIZEN', userId: DEMO_USERS.CITIZEN.userId } : { role: 'PUBLIC' },
+  );
+  const [areaId, updateArea] = useState(AREA_OPTIONS[0].areaId);
+  useEffect(() => {
+    if (!demo) return;
+    try {
+      const storedRole = window.sessionStorage.getItem(demoRoleKey);
+      if (storedRole && storedRole !== 'PUBLIC' && Object.hasOwn(DEMO_USERS, storedRole)) {
+        const role = storedRole as UserRole;
+        setIdentity({ role, userId: DEMO_USERS[role].userId });
+      }
+      const area = window.sessionStorage.getItem(demoAreaKey);
+      if (area && AREA_OPTIONS.some(option => option.areaId === area)) updateArea(area);
+    } catch { /* Use a fresh demo session when storage is unavailable. */ }
+  }, [demo]);
+  const setAreaId = useCallback((area: string) => {
+    updateArea(area);
+    if (demo) saveDemoPreference(demoAreaKey, area);
+  }, [demo]);
   const value = useMemo<SessionState>(() => {
     const { role } = identity;
     return {
@@ -69,11 +96,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       switchDemoSession(next) {
         if (demo) {
           if (role !== 'PUBLIC' && role !== next) forgetConversation();
+          saveDemoPreference(demoRoleKey, next === 'PUBLIC' ? undefined : next);
           setIdentity({ role: next, userId: DEMO_USERS[next].userId });
         }
       },
       signOut() {
         forgetConversation();
+        if (demo) saveDemoPreference(demoRoleKey);
         setIdentity({ role: 'PUBLIC' });
       },
       async signIn(email, password) {
@@ -110,7 +139,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         setIdentity({ role, userId, jwtToken });
       },
     };
-  }, [identity, areaId, base, demo]);
+  }, [identity, areaId, base, demo, setAreaId]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

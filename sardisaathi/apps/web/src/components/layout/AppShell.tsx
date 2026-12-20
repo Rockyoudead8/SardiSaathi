@@ -4,36 +4,30 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, useRef } from 'react';
 import {
   Snowflake,
+  LayoutDashboard,
+  TriangleAlert,
+  House,
+  Gift,
+  Users,
+  ChartNoAxesCombined,
   MapPin,
-  ChevronDown,
   RefreshCw,
-  LogOut,
+  CircleUserRound,
   X,
 } from 'lucide-react';
 import { AREA_OPTIONS, useSession } from '@/lib/auth/session';
-import { NavigationDrawer } from './NavigationDrawer';
-import { Snowfall } from './Snowfall';
-import { HeroFrost } from './HeroFrost';
 import { SnowflakeCursor } from './SnowflakeCursor';
+import { Snowfall } from './Snowfall';
 import type { UserRole } from '@sardisaathi/shared-contracts';
 
-const adminLinks = [
-  ['/', 'Overview'],
-  ['/admin/incidents', 'Incidents'],
-  ['/admin/shelters', 'Shelters'],
-  ['/admin/donations', 'Donations'],
-  ['/admin/volunteers', 'Dispatch'],
-  ['/admin/analytics', 'Analytics'],
+const nav = [
+  ['', 'Overview', LayoutDashboard],
+  ['incidents', 'Incidents', TriangleAlert],
+  ['shelters', 'Shelters', House],
+  ['donations', 'Donations', Gift],
+  ['volunteers', 'Dispatch', Users],
+  ['analytics', 'Analytics', ChartNoAxesCombined],
 ] as const;
-
-const citizenServices = [
-  ['/citizen/report', 'Report a need'],
-  ['/citizen/shelters', 'Find shelter'],
-  ['/citizen/donations', 'Donate supplies'],
-  ['/citizen/track', 'Track status'],
-  ['/citizen/rewards', 'SardiPoints'],
-] as const;
-
 const roles: Record<UserRole, string> = {
   PUBLIC: 'Citizen',
   CITIZEN: 'Citizen',
@@ -56,76 +50,78 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     [busy, setBusy] = useState(false),
     [rev, refresh] = useState(0);
   const ops = r === 'ADMIN' || r === 'NGO';
-  const citizen = r === 'PUBLIC' || r === 'CITIZEN';
+  const winterPage = path === '/citizen/donations' || path === '/citizen/rewards';
   const page = path.split('/')[2] || '';
-  const adminSection = adminLinks.find(([href]) => href === (page ? '/admin/' + page : '/'));
-  const title = path.startsWith('/citizen')
-    ? (citizenServices.find(([href]) => href === path)?.[1] ?? 'Citizen services')
+  const title = path === '/profile' ? 'My profile' : path.startsWith('/citizen')
+    ? ({
+        report: 'Request help',
+        shelters: 'Find shelter',
+        donations: 'Donate supplies',
+        track: 'Track a report or donation',
+        rewards: 'Seva Points',
+      }[page] ?? 'Citizen services')
     : path.startsWith('/volunteer')
       ? 'Volunteer workspace'
       : page === 'incidents' && path.split('/')[3]
         ? 'Incident review'
         : page
-          ? adminSection?.[1]
+          ? nav.find((n) => n[0] === page)?.[1]
           : ops
             ? 'Response overview'
             : r === 'VOLUNTEER'
               ? 'Volunteer shift'
-              : 'Cold wave overview';
+              : 'Citizen services';
   const blocked =
-    path.startsWith('/admin') && (!ops || !adminSection);
+    path.startsWith('/admin') && (!ops || !nav.some((n) => n[0] === page));
   return (
     <>
-      <SnowflakeCursor />
-      <a href="#main-content" className="primary skip-link">Skip to content</a>
+      {winterPage && <SnowflakeCursor />}
       <header className="top">
         <div className="wrap bar">
-          <div className="brand-group">
-            {citizen && <NavigationDrawer key="citizen" label="Citizen services" links={citizenServices} />}
-            {ops && <NavigationDrawer key="admin" label="Admin navigation" links={adminLinks} />}
-            <Link href="/" className="brand">
-              <span>
-                <Snowflake size={23} />
-              </span>
-              SardiSaathi
-            </Link>
-          </div>
+          <Link href="/" className="brand">
+            <span>
+              <Snowflake size={32} aria-hidden="true" />
+            </span>
+            Raahat
+          </Link>
+          {ops && (
+            <nav>
+              {nav.map(([key, label, Icon]) => (
+                <Link
+                  key={key}
+                  aria-current={key === page ? 'page' : undefined}
+                  href={key ? '/admin/' + key : '/'}
+                >
+                  <Icon size={17} />
+                  {label}
+                </Link>
+              ))}
+            </nav>
+          )}
           <div className="account">
-            <div className="account-snow">
-              {s.isDemoAuthMode && <span className="demo">Demo data</span>}
-              <Snowfall />
-            </div>
+            <Link className="quiet profile-button" href="/profile" aria-label="My profile" title="My profile"
+              aria-current={path === '/profile' ? 'page' : undefined}>
+              <CircleUserRound size={19} aria-hidden="true" />
+            </Link>
             {s.isDemoAuthMode ? (
-              <>
-                <label className="selectwrap role-select">
-                  <select
-                    aria-label="Demo role"
-                    value={r === 'PUBLIC' ? 'CITIZEN' : r === 'NGO' ? 'ADMIN' : r}
-                    onChange={(e) => s.switchDemoSession(e.target.value as UserRole)}
-                  >
-                    {Object.entries(roles)
-                      .filter(([key]) => key !== 'PUBLIC' && key !== 'NGO')
-                      .map(([key, name]) => (
-                        <option key={key} value={key}>
-                          {name}
-                        </option>
-                      ))}
-                  </select>
-                  <ChevronDown size={15} />
-                </label>
-                {citizen && (
-                  <button
-                    className="link"
-                    onClick={() => (r === 'PUBLIC' ? s.switchDemoSession('CITIZEN') : s.signOut())}
-                  >
-                    {r === 'PUBLIC' ? 'Demo sign in' : 'Sign out'}
-                  </button>
-                )}
-              </>
+              <label className="selectwrap role-select">
+                <Users size={16} aria-hidden="true" />
+                <select
+                  aria-label="Workspace role"
+                  value={r === 'PUBLIC' ? 'CITIZEN' : r === 'NGO' ? 'ADMIN' : r}
+                  onChange={(e) => s.switchDemoSession(e.target.value as UserRole)}
+                >
+                  {Object.entries(roles)
+                    .filter(([key]) => key !== 'PUBLIC' && key !== 'NGO')
+                    .map(([key, name]) => (
+                      <option key={key} value={key}>
+                        {name}
+                      </option>
+                    ))}
+                </select>
+              </label>
             ) : s.isAuthenticated ? (
-              <button className="quiet" onClick={s.signOut}>
-                {roles[r]} <LogOut size={16} />
-              </button>
+              <span>{roles[r]}</span>
             ) : (
               <button className="primary" onClick={() => dialog.current?.showModal()}>
                 Sign in
@@ -173,16 +169,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </form>
       </dialog>
-      <main id="main-content" tabIndex={-1} className="wrap">
-        <div className={path === '/' ? 'heading heading-home' : 'heading'}>
-          {path === '/' && <HeroFrost />}
-          <div className="heading-title">
-            <h1>{title}</h1>
-            {path === '/' && <p className="display-title" aria-hidden="true">SardiSaathi</p>}
-          </div>
+      <main className={winterPage ? 'wrap winter-page' : 'wrap'}>
+        <div className={path === '/' ? 'heading frost-heading' : 'heading'}>
+          <h1>{title}</h1>
           <div className="line">
-            <label className="selectwrap area">
-              <MapPin size={16} />
+            {winterPage && <Snowfall />}
+            <label className="selectwrap">
+              <MapPin size={16} aria-hidden="true" />
               <select
                 aria-label="Area"
                 value={s.areaId}
@@ -194,7 +187,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </option>
                 ))}
               </select>
-              <ChevronDown size={15} />
             </label>
             <button
               className="quiet"
@@ -221,12 +213,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </main>
       <footer className="wrap between">
-        <span>SardiSaathi · Cold wave response</span>
+        <span>Raahat · Cold wave response</span>
         <span>
           {s.apiMode === 'mock'
             ? 'Simulated data · resets on reload'
             : s.isDemoAuthMode
-              ? 'Local demo · synthetic operations'
+              ? 'Local workspace · illustrative records'
               : 'Operations portal'}{' '}
           · Times in IST
         </span>

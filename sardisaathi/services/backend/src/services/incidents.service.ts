@@ -5,7 +5,6 @@ import type {
   IncidentStatus,
   OperationalIncidentView,
   PublicIncidentView,
-  TaskRecord,
   UpdateIncidentStatusRequest,
   VerifyIncidentRequest,
 } from '@sardisaathi/shared-contracts';
@@ -27,7 +26,7 @@ import type { BackendConfig } from '../lib/config.js';
 import { Errors } from '../lib/errors.js';
 import { logInfo } from '../lib/logger.js';
 import type { EvidenceStorage } from '../lib/s3.js';
-import { ConditionalCheckError, type DataStore, type StoreItem, type TransactOperation } from '../lib/store.js';
+import { ConditionalCheckError, type DataStore, type TransactOperation } from '../lib/store.js';
 import type { AlertNotifier } from './notifications.service.js';
 
 export class IncidentsService {
@@ -234,9 +233,6 @@ export class IncidentsService {
         audioUrl = await this.evidenceStorage.createPresignedDownloadUrl(item.voiceAudioObjectKey);
       }
       return { ...toOperationalIncidentView(item, audioUrl),
-        ...(auth.role !== 'VOLUNTEER' && item.lastBlockedTaskId
-          ? { lastBlockedTaskId: item.lastBlockedTaskId }
-          : {}),
         photoUrl: item.photoObjectKey ? await this.evidenceStorage?.createPresignedDownloadUrl(item.photoObjectKey) : undefined };
     }
 
@@ -289,7 +285,7 @@ export class IncidentsService {
         status: req.status,
         updatedAt: now,
         ...(req.status === 'RESOLVED'
-          ? { sourceType: 'VERIFIED_REPORT' as const, verifiedBy: auth.userId, verifiedAt: now, coordinatorFollowUp: false }
+          ? { sourceType: 'VERIFIED_REPORT' as const, verifiedBy: auth.userId, verifiedAt: now }
           : {}),
       };
       const ops: TransactOperation[] = [
@@ -308,18 +304,8 @@ export class IncidentsService {
       ];
       if (current.assignedTaskId) {
         const pk = 'TASK#' + current.assignedTaskId;
-        const task = await this.store.get<StoreItem & TaskRecord>(pk, 'DETAILS');
+        const task = await this.store.get(pk, 'DETAILS');
         if (!task?.evidenceObjectKey) throw Errors.conflict('Missing task evidence');
-        const submission = task.progressNotes.at(-1);
-        const latestHandoffAt = submission?.handoff?.outcome === 'DELIVERED'
-          ? submission.timestamp
-          : undefined;
-        if (req.reviewedHandoffAt !== latestHandoffAt) {
-          throw Errors.conflict('Review the current handoff evidence before verifying delivery');
-        }
-        if (latestHandoffAt && !(await this.evidenceStorage?.hasTaskPhoto(task.evidenceObjectKey))) {
-          throw Errors.conflict('The handoff photo is unavailable. Request follow-up.');
-        }
         ops.push({
           op: 'UPDATE',
           pk,
@@ -328,8 +314,6 @@ export class IncidentsService {
           conditions: [
             { type: 'EQUALS', attr: 'status', value: 'EVIDENCE_SUBMITTED' },
             { type: 'EQUALS', attr: 'incidentId', value: incidentId },
-            { type: 'EQUALS', attr: 'updatedAt', value: task.updatedAt },
-            { type: 'EQUALS', attr: 'evidenceObjectKey', value: task.evidenceObjectKey },
           ],
         });
         const profile = 'VOLUNTEER#' + task.assignedVolunteerId;

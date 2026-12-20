@@ -102,7 +102,7 @@ export function loadConfig(): BackendConfig {
     bedrockModelId: process.env.BEDROCK_MODEL_ID || undefined,
     alertsSnsTopicArn: process.env.ALERTS_SNS_TOPIC_ARN || undefined,
     /**
-     * Configurable prototype SardiPoints values per verified unit.
+     * Configurable prototype Seva Points values per verified unit.
      * Points are NOT cash and have no real monetary redemption value.
      */
     prototypePointsPerUnit: {

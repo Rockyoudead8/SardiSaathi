@@ -1,6 +1,79 @@
 # Saathi and Seva: voice pipeline audit
 
-## Before implementation
+**Implementation follow-up (after the `099931ec` baseline below):** The shared dialogue now answers the five failing probes documented in findings 1–3. General immediate danger bypasses task lookups; the live worker issues the emergency instruction before waiting for browser context. Public activity, personal points history and simulated offers are scoped reads. Seva can check duty, propose a duty-only update, select the next task, and use the existing reassignment workflow for a pickup issue. Drafts survive the new citizen read-only side questions; confirming a restored duty change requires a fresh review. There is still no structured pickup discrepancy endpoint, dispatcher notification, or evidence of physical-device Hindi accuracy. `tests/dialogue.cjs` and `services/agents/test_live_voice.py` cover the new paths without a live provider.
+
+## Current audit against the Voice Agents Implementation Spec
+
+**Baseline:** `099931ec`, Citizen (Saathi) and Volunteer (Seva). This section supersedes the historical gap list below. Status describes what a caller can actually do through the agent, not just what a page or an API supports.
+
+### Findings, ranked by user impact
+
+1. **A citizen can report immediate danger and receive no safety instruction.** In a fresh English text conversation, “There is immediate danger here” returned “Could you rephrase that? I didn’t catch what you were asking.” `Dialogue.handle` checks `danger` before small talk, but its citizen safety branch tests `MEDICAL_EMERGENCY` or a model hint, not `danger`. The worker has an immediate bypass for selected medical phrases; text mode has no interpreter to supply a hint. This is a missed safety response, not a transcription error. Specific medical examples do pass.
+2. **Seva cannot reliably answer basic shift and pickup questions.** “Am I on duty?”, “What is my next task?” and “The donor is not answering” all produced the same task-or-field-help clarification in text mode. `volunteerTurn` has routes for listing, details, claim, start, handover, completion and reassignment. Its two model read tools list tasks; neither can read duty or record a pickup issue. Evon may infer `blocked`, but a confirmed reassignment request is not a donor-contact record. The backend already supports a duty-only change.
+3. **Saathi misses facts already available to the citizen UI.** “How many volunteers are nearby?” asked for a rephrase. `IntelligenceService.getRiskMap` now serves anonymous grouped activity for on-duty volunteers **or** volunteers with an active task. `Dialogue.read` does not expose it. That count is not the number free to respond. Shelter lookup similarly uses an area and a bed filter, not a distance measurement; account history and the simulated catalogue are not voice tools.
+4. **Short follow-ups work within a draft, but a change of subject can discard it.** See `citizenTurn`: switching report ↔ donation calls `reset()`, reusing the place only for an explicit “there” reference. An unrecognised answer at the location slot can become the landmark. Revision checks prevent stale confirmations; they do not distinguish every side question from a field value. Remount, expiry and guest use also have different retention rules.
+5. **Real-device quality remains unknown.** The reported Hindi microphone check passes at the committed-turn boundary today. The historical live English call below is useful transport evidence, not proof of Hindi recognition, interruptions, simultaneous calls or a latency percentile. Complete those checks before changing providers or claiming a voice release gate.
+
+### Trace: who decides, who reads, who speaks
+
+| Boundary | Current implementation and evidence |
+|---|---|
+| Identity → audio | `apps/web/src/app/api/voice-session/route.ts:POST` validates mode/language, verifies signed callers against `/session`, and issues a two-minute join token for one room with `sardisaathi` agent dispatch. Hosted live citizen and volunteer calls require sign-in; loopback demo rules differ. `ReliefCall.connect` registers four RPCs, connects, and enables the microphone. |
+| Microphone → committed turn | `services/agents/live_voice.py:entrypoint` selects Prisma `codemix` (Hindi/English), Silero VAD and disables preemptive generation. `ReliefVoice.stt_node` deduplicates finals **if** a request ID is present. `llm_node` consumes the committed user message ID. In the installed `livekit/plugins/gnani/stt.py`, the adapter advertises `interim_results=False` and emits `FINAL_TRANSCRIPT`. `ReliefCall` renders `RoomEvent.TranscriptionReceived` separately; caption updates do not call a mutation. |
+| Turn → decision | `sardi.context` returns the browser's draft, version, recent history and detected conversational intent. `workflow_understands` takes direct paths; ambiguous inputs can use Evon/Strands extraction with a four-second budget and typed `Intent` validation. `sardi.turn` passes the committed text and expected revision to `Dialogue.turn`/`handle`. Text fallback enters the same dialogue directly without running the Python interpreter. |
+| Decision → data/action | `services/agents/conversational_agent.py:ReliefConversation` selects five citizen reads (shelters, demand, points, weather, latest status) **or** two volunteer reads (available tasks, my assignments). Its role prompt directs short answers in the chosen language, one missing field at a time, and treats caller/backend text as data. `sardi.read` checks the calling participant is the current room's agent; `Dialogue.read` enforces the role's capability list. A write is a separate reviewed application action through `lib/api/{client,relief}.ts`; backend services own authorization, state transitions and receipts. Neither a transcript nor a successful model call proves a write succeeded. |
+| Result → speech/UI | The worker speaks authoritative facts, review prompts and results without a model rewrite. Optional phrasing has a three-second budget and must pass the browser's `sardi.reply` turn/version check. Timbre produces audio; `TrackSubscribed` attaches the agent audio element. Participant attributes drive listening/thinking/speaking; the UI also has tool, review and error states. Playback-blocked and disconnect events offer enable-sound or text recovery. A worker/provider failure cannot prove the user's physical speaker failed. |
+| State ownership | `dialogue.ts:save` stores a signed-in tab snapshot scoped to user, role, area, API mode and authentication, with 15-minute idle expiry. Turn IDs, version, fields, ordered choices and recent exchanges survive a valid restore. Credentials and receipt tokens are not snapshot fields; free-text history and the landmark **are** stored. Executable approval is memory-only. Guests cannot restore after remount. The Python agent clears model history and uses bounded app context instead. `turn.py`/`relief_agents.py` and the upload/Transcribe/Polly routes are separate adapters, not the live conversational path. |
+
+### Capability matrix
+
+| Citizen capability | Status | Evidence and boundary |
+|---|---|---|
+| Identity, help, audio check, repeat/recap | implemented | `conversation.ts` and `Dialogue.conversationalTurn`; typed input acknowledges text, not hearing. |
+| Report a need | implemented | Collect need/place/count, correct, review, explicitly confirm, submit via `relief.report`; no private token sent to model. |
+| Accident, emergency and human escalation | partially implemented | Immediate 112 guidance for recognized medical danger; optional human-review report. General danger miss above. No dispatch/notification integration verified. |
+| Find help, weather, alerts and resources | partially implemented | Weather read distinguishes stale/missing; demand means outstanding **need**, not available supply. No general matching tool or complete spoken area briefing. |
+| Nearby shelter, facilities and availability | partially implemented | Up to three verified open/limited records in selected area; filters beds, can resolve listed choices. Read provides update time, not a guaranteed bed, travel time or full amenities comparison. |
+| Nearby volunteer summary | missing | Public risk map already supplies anonymous activity; no voice read. Reuse only approved aggregate semantics; raw `GET /volunteers/nearby` is Admin/NGO-only. An available responder count or ETA is **blocked by API/data**. |
+| Donation guidance and registration | implemented | Reads verified outstanding demand; reviews one approved item, quantity, condition, pickup/drop-off and area. `POST /donations` registers an offer, not receipt or points. |
+| My reports/donations and status | partially implemented | `trackingSelection` + `relief.track` fetch real status for matching in-memory receipts; otherwise routes to secure tracking. No spoken account-wide list. |
+| Seva Points and rewards | partially implemented | Authenticated balance and verification rule work; no ledger or catalogue read tool. Existing `/rewards/ledger` and `/rewards/catalogue` distinguish account entries from simulated offers. |
+
+| Volunteer capability | Status | Evidence and boundary |
+|---|---|---|
+| Identity, help and field guidance | partially implemented | Shared conversational intents plus role-specific help; operational “what next?” not reliably routed. |
+| My tasks / incomplete tasks | partially implemented | `my_assignments` filters caller-owned `ACCEPTED`/`IN_PROGRESS` and returns at most three. Not all unfinished states or prior outcomes. |
+| Nearby tasks, details, next task and navigation | partially implemented | Ranked backend feed; numbered choices and instructions. “My next task” falls through. No spoken turn-by-turn directions or supported ETA. |
+| Duty and work preferences | missing | `GET /tasks/nearby` returns `onDuty`/`dutyArea`; `relief.duty` calls `PUT /volunteers/profile` without overwriting preferences. Manual UI supports it; voice neither reads nor updates duty. Do not infer time windows from a boolean. |
+| Accept / start / request reassignment | implemented | Selected task, explicit review, `accept(id,true)` or permitted `PATCH /tasks/{id}/status`; backend checks claim/ownership. Reassignment is a request, not a completed transfer. |
+| Pickup arrival and donor/address/quantity/condition blockers | blocked by API/data | No distinct arrival transition or structured pickup discrepancy in the inspected contracts. A note with `REASSIGNMENT_REQUESTED` is possible; not proof of arrival, corrected quantity or notification. |
+| Collection, handover and delivery | partially implemented | Confirmed handover on an in-progress donation assignment records physical receipt pending verification. Completion routes to private evidence form for human review; no voice-only verification. |
+| Resource gaps / new field needs | partially implemented | A shortage can prompt reassignment with a note. No voice flow to create a separately linked field incident or inventory adjustment; volunteer reporting via a form is separate. |
+| Unsafe situation / escalation | partially implemented | Recognized danger advises safety/112/coordinator; no evidence of a human being reached. Preserve immediate guidance even if the task feed fails. |
+| Personal history/profile | missing | No volunteer profile/history read in `Dialogue.read`. Active task feed is not history; establish a scoped own-history contract before offering past outcomes. |
+
+| Shared capability | Status | Evidence and boundary |
+|---|---|---|
+| Confirmation, deduplication, isolation and recovery | implemented | Dialogue and backend suites exercise ambiguous assent, cancellation, stale/duplicate turns, identity changes and write failures. Unknown write outcomes require checking status before retry. |
+| References, language and interrupting a workflow | partially implemented | Ordered task/shelter references, count corrections and explicit language switches work. Single active workflow, bounded history and lexical fallbacks limit open-ended changes of subject. |
+| Captions, voice controls, review and accessibility | partially implemented | Final captions, conversation history, mute, playback recovery, editable review and text fallback exist. Keyboard/screen-reader, physical-device interruption and mixed-language usability are not established by these fixtures. Live word-by-word Prisma partials: **not applicable** with the installed adapter. |
+| Observability and evaluation | partially implemented | Stage-specific worker errors, interpretation timing, offline tests and prior screenshots exist. No demonstrated per-stage latency distribution, quantified multilingual intent/tool accuracy or live concurrent-user isolation result. |
+
+### Evidence from this audit
+
+- `npm run test:dialogue` passed. `tests/dialogue.cjs` explicitly checks “क्या आपको मेरी आवाज़ आ रही है?” as a committed voice turn, typed input, mid-draft and during review. It did **not** reproduce the original generic answer at that boundary.
+- `services/agents/.venv/Scripts/python.exe -m unittest -q` from the agents environment: **16 passed** (worker/agent fixtures). `npm -w @sardisaathi/backend test -- --silent`: **18 passed**. These tests do not contact a real microphone or establish provider accuracy.
+- Additional read-only dialogue probes: fresh `Dialogue` per phrase, English, mock API mode, matching signed-in citizen/volunteer, `turn(text)` without model hints. The five phrases in findings 1–3 reproduced the documented clarifications. No real incident, claim or duty change was created.
+- The historical live-call evidence below traces English audio through the transport. No new live provider call was made for this audit. No implementation, API, schema or deployment change is part of it.
+
+### Smallest safe implementation sequence
+
+1. **Fix and test citizen danger routing first** in `dialogue.ts` and the worker fast path. Use the exact failing phrase plus Hindi/Hinglish, mid-draft and backend-unavailable cases. Pass when guidance precedes network access, no dispatch is claimed, and nothing submits automatically.
+2. **Close the existing-API gaps before adding contracts.** Add a narrowly projected Seva duty read and explicitly confirmed own-duty write; add Saathi's public activity summary and owner-scoped rewards reads. Check the same utterance through text and committed voice, denied roles, stale/absent data, and preservation of preferences and assignments.
+3. **Separate field questions from field actions.** Recognize donor unreachable, mismatch, shortage and unsafe situations; resolve the specific assignment. Offer only a supported note/reassignment until backend owners approve structured issue, arrival, history or escalation semantics. Require backend success before describing an action as recorded.
+4. **Protect drafts on side questions**, then exercise the full path on physical devices. Use synthetic English/Hindi/Hinglish scenarios, a second concurrent account, playback denial, reconnect, duplicate final and interruption. Record stage timings from final transcript to first useful audio, tool choice and state after confirmation. Release criteria include zero unauthorized writes, duplicate consequential actions or false dispatch claims in that suite.
+
+## Historical audit: before the earlier voice changes
 
 `apps/web/src/app/api/voice-session/route.ts` checks `/session` for authenticated callers, restricts volunteer mode, and issues a short-lived LiveKit token for one private room. Local demo role headers are restricted to loopback development. Node does not stream microphone audio to Python or run the conversation loop.
 

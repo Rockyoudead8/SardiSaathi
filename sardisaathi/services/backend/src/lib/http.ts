@@ -3,7 +3,7 @@ import type { ZodSchema } from 'zod';
 import type { ApiErrorEnvelope } from '@sardisaathi/shared-contracts';
 import { AppError, Errors } from './errors.js';
 import { ConditionalCheckError } from './store.js';
-import { logError } from './logger.js';
+import { logError, logInfo } from './logger.js';
 
 const DEFAULT_HEADERS = {
   'Content-Type': 'application/json',
@@ -71,6 +71,11 @@ export function parseJsonBody<T>(event: APIGatewayProxyEventV2, schema: ZodSchem
 }
 
 export function getRouteKey(event: APIGatewayProxyEventV2): string {
+  const trace = event.queryStringParameters?.voiceTurn;
+  if (trace && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trace)) {
+    logInfo('voice_backend_request', { turnId: trace, requestId: event.requestContext.requestId,
+      method: event.requestContext.http.method });
+  }
   const method = event.requestContext.http.method.toUpperCase();
   const rawPath = event.routeKey && event.routeKey !== '$default'
     ? event.routeKey

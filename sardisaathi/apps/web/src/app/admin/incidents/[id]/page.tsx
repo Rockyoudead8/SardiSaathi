@@ -1,12 +1,10 @@
 'use client';
 import { PrivatePhoto } from '@/components/shared/PhotoAttachment';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
 import Link from 'next/link';
 import { apiClient as api } from '@/lib/api/client';
 import {
   useData,
-  ACTIVE_QUEUE_REFRESH_MS,
   Panel,
   Tag,
   human,
@@ -17,16 +15,14 @@ import {
   closed,
   Empty,
 } from '@/components/shared/Workspace';
-import { HANDOFF_BLOCK_REASONS, type VerifyIncidentRequest } from '@sardisaathi/shared-contracts';
+import type { VerifyIncidentRequest } from '@sardisaathi/shared-contracts';
 export default function Review() {
   const { id } = useParams<{ id: string }>();
-  const [photo, setPhoto] = useState<{ submission: string; loaded: boolean }>();
   const { s, data, run, busy, feedback } = useData(async (s) => {
     const i = (await api.getIncident(s, id)).data;
     if (i.areaId !== s.areaId) throw Error('Switch to the report’s area to review it.');
-    const [task, previousTask, beds] = await Promise.all([
+    const [task, beds] = await Promise.all([
       i.assignedTaskId ? api.getTask(s, i.assignedTaskId) : undefined,
-      i.lastBlockedTaskId ? api.getTask(s, i.lastBlockedTaskId) : undefined,
       api.listShelters(s, {
         areaId: s.areaId,
         lat: i.approximateLat,
@@ -34,21 +30,10 @@ export default function Review() {
         requiredBeds: i.affectedCount,
       }),
     ]);
-    return { i, task, previousTask, beds: beds.data };
-  }, ACTIVE_QUEUE_REFRESH_MS);
+    return { i, task, beds: beds.data };
+  });
   if (!data) return feedback;
-  const { i, task, previousTask, beds } = data;
-  const previousAttempt = previousTask?.progressNotes.findLast((entry) => entry.status === 'REASSIGNMENT_REQUESTED');
-  const latest = task?.progressNotes.at(-1);
-  const handoff = latest?.handoff;
-  const reviewingHandoff = task?.status === 'EVIDENCE_SUBMITTED' && handoff?.outcome === 'DELIVERED';
-  const evidenceUrl = task?.evidenceDownloadUrl;
-  const submission = reviewingHandoff ? `${task.taskId}:${latest?.timestamp}:${task.evidenceObjectKey}` : '';
-  const stubPhoto = evidenceUrl?.startsWith('https://local-s3-stub.invalid/');
-  const simulatedPhoto = s.apiMode === 'mock' && stubPhoto;
-  const photoReady = simulatedPhoto || Boolean(
-    evidenceUrl && !stubPhoto && submission && photo?.submission === submission && photo.loaded,
-  );
+  const { i, task, beds } = data;
   const options =
     beds.recommendations?.map((r) => r.shelter) ??
     beds.shelters.filter(
@@ -102,42 +87,6 @@ export default function Review() {
             <Panel title={task.title} aside={<Tag value={task.status} />}>
               <div className="stack">
                 <p>{task.instructions}</p>
-                {task.status === 'REASSIGNMENT_REQUESTED' && (
-                  <div className="notice stack">
-                    <strong>{handoff?.outcome === 'BLOCKED' ? HANDOFF_BLOCK_REASONS[handoff.reason] : 'Reassignment requested'}</strong>
-                    <small>Assigned volunteer · {task.assignedVolunteerId} · {time(task.updatedAt)}</small>
-                    <p>Review the volunteer’s update before reopening the report for a new dispatch.</p>
-                    <button
-                      className="quiet"
-                      onClick={() => {
-                        if (confirm('Cancel this assignment and return the report to Ready for dispatch?')) {
-                          void run(
-                            () => api.reviewTask(s, task.taskId, 'CANCELLED'),
-                            'Report reopened for dispatch',
-                          );
-                        }
-                      }}
-                    >
-                      Return to dispatch
-                    </button>
-                  </div>
-                )}
-                {reviewingHandoff && (
-                  <div className="notice stack">
-                    <strong>Volunteer reported a completed handoff</strong>
-                    <small>Submitted by {task.assignedVolunteerId} · {time(task.updatedAt)}</small>
-                    {!!task.resourceUsage?.length && (
-                      <ul>
-                        {task.resourceUsage.map((item, index) => (
-                          <li key={index}>
-                            {human(item.itemCategory)} · {item.quantity}{' '}
-                            {item.quantity === 1 && item.unit === 'pieces' ? 'piece' : item.unit}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
                 {task.progressNotes.map((n, j) => (
                   <p key={j}>
                     <small>{time(n.timestamp)}</small>
@@ -145,18 +94,7 @@ export default function Review() {
                   </p>
                 ))}
                 {task.evidenceDownloadUrl?.startsWith('https://local-s3-stub.invalid/') && (
-                  <p>Demo evidence reference · {task.evidenceObjectKey}</p>
-                )}
-                {reviewingHandoff && evidenceUrl && !stubPhoto && (
-                  <HandoffReviewPhoto
-                    key={'photo:' + submission}
-                    url={evidenceUrl}
-                    onAvailability={(loaded) => setPhoto((current) =>
-                      current?.submission === submission && current.loaded === loaded
-                        ? current
-                        : { submission, loaded },
-                    )}
-                  />
+                  <p>Local evidence reference · {task.evidenceObjectKey}</p>
                 )}
                 {task.evidenceDownloadUrl && !task.evidenceDownloadUrl.startsWith('https://local-s3-stub.invalid/') && (
                   <a
@@ -170,70 +108,40 @@ export default function Review() {
                 )}
                 {task.status === 'EVIDENCE_SUBMITTED' && (
                   <Form
-                    key={'approval:' + (submission || latest?.timestamp)}
                     className="stack"
                     submit={() =>
                       run(
-                        () => api.updateIncidentStatus(s, id, {
-                          status: 'RESOLVED',
-                          ...(reviewingHandoff ? { reviewedHandoffAt: latest?.timestamp } : {}),
-                        }),
+                        () => api.updateIncidentStatus(s, id, { status: 'RESOLVED' }),
                         'Assistance verified',
                       )
                     }
                   >
-                    {reviewingHandoff && !photoReady && (
-                      <p className="notice">
-                        {!evidenceUrl || stubPhoto ||
-                          (photo?.submission === submission && photo.loaded === false)
-                          ? 'The photo is unavailable. Refresh the evidence or request follow-up.'
-                          : 'Loading the handoff photo…'}
-                      </p>
-                    )}
-                    <label className="handoff-confirmation">
-                      <input required type="checkbox" disabled={reviewingHandoff && !photoReady} />
-                      I reviewed the evidence and confirm assistance was delivered.
+                    <label className="line">
+                      <input required type="checkbox" /> I reviewed the evidence and confirm
+                      assistance was delivered
                     </label>
                     <div className="line">
-                      <button type="submit" className="primary" disabled={reviewingHandoff && !photoReady}>
-                        Verify resolution
+                      <button className="primary">Verify resolution</button>
+                      <button
+                        type="button"
+                        className="quiet"
+                        onClick={() =>
+                          run(
+                            () => api.reviewTask(s, task.taskId, 'IN_PROGRESS'),
+                            'Returned for follow-up',
+                          )
+                        }
+                      >
+                        Request follow-up
                       </button>
                     </div>
                   </Form>
-                )}
-                {task.status === 'EVIDENCE_SUBMITTED' && (
-                  <details>
-                    <summary>Request follow-up</summary>
-                    <Form
-                      className="stack"
-                      submit={(f) => run(
-                        () => api.reviewTask(s, task.taskId, 'IN_PROGRESS', field(f, 'followUp')),
-                        'Returned for follow-up',
-                      )}
-                    >
-                      <Input name="followUp" label="What should the volunteer check or add?" maxLength={500} />
-                      <button className="quiet">Send follow-up request</button>
-                    </Form>
-                  </details>
                 )}
               </div>
             </Panel>
           )}
         </div>
         <div className="stack">
-          {previousAttempt && (
-            <Panel title="Previous blocked handoff">
-              <div className="stack">
-                <strong>
-                  {previousAttempt.handoff?.outcome === 'BLOCKED'
-                    ? HANDOFF_BLOCK_REASONS[previousAttempt.handoff.reason]
-                    : 'Reassignment requested'}
-                </strong>
-                <p>{previousAttempt.note}</p>
-                <small>Reported {time(previousAttempt.timestamp)}</small>
-              </div>
-            </Panel>
-          )}
           <Panel title="Review & dispatch">
             <div className="stack">
               <Tag value={i.status} />
@@ -368,39 +276,5 @@ export default function Review() {
         </div>
       </div>
     </fieldset>
-  );
-}
-
-function HandoffReviewPhoto({
-  url,
-  onAvailability,
-}: {
-  url: string;
-  onAvailability: (loaded: boolean) => void;
-}) {
-  const [firstUrl] = useState(url);
-  const [loadedUrl, setLoadedUrl] = useState<string>();
-  const [failed, setFailed] = useState(false);
-  // Keep displaying the reviewed photo while polling replaces its expiring URL.
-  const source = loadedUrl ?? (failed ? url : firstUrl);
-
-  return (
-    // Keep private evidence in the browser rather than sending it to the image optimizer.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      className="handoff-photo"
-      src={source}
-      referrerPolicy="no-referrer"
-      alt="Submitted handoff photo"
-      onLoad={() => {
-        setLoadedUrl(source);
-        onAvailability(true);
-      }}
-      onError={() => {
-        setFailed(true);
-        setLoadedUrl(undefined);
-        onAvailability(false);
-      }}
-    />
   );
 }

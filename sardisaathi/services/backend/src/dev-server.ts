@@ -1,4 +1,5 @@
-import { seedDemoDirectory, seedExampleHandoff } from './seeds/operations.js';
+import {seedOperations} from './seeds/operations.js';
+import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { buildDonationsRewardsHandler } from './handlers/donations-rewards.js';
@@ -12,6 +13,7 @@ import { loadConfig } from './lib/config.js';
 import { InMemoryDataStore } from './lib/memory-store.js';
 import { LocalPhotoStorage } from './lib/local-photos.js';
 import { seedDemoData } from './seeds/demo-data.js';
+import type { StoreItem } from './lib/store.js';
 
 const PORT = Number(process.env.PORT ?? 4000);
 const config = loadConfig();
@@ -20,7 +22,21 @@ config.alertsSnsTopicArn=undefined;
 config.bedrockModelId=undefined;
 
 const store = new InMemoryDataStore();
-await seedDemoData(store);
+const seedPath = process.env.RAAHAT_LOCAL_SEED_FILE;
+const seed: { synthetic: boolean; items: StoreItem[]; simulatedTraffic?: { rows: Array<{ areaId: string }> } } | undefined =
+  seedPath ? JSON.parse(await readFile(seedPath, 'utf8')) : undefined;
+if (seed) {
+  if (seed.synthetic !== true || !Array.isArray(seed.items) || seed.items.length === 0 ||
+      seed.items.some(item => !item || typeof item.PK !== 'string' || typeof item.SK !== 'string' || item.isSyntheticDemo !== true))
+    throw Error('The local seed file must contain synthetic DynamoDB items.');
+  const now = Date.now();
+  for (const item of seed.items) {
+    if (item.ttlEpoch !== undefined && item.ttlEpoch <= Math.floor(now / 1000)) continue;
+    await store.put(item, [{ type: 'NOT_EXISTS' }]);
+  }
+} else {
+  await seedDemoData(store);
+}
 
 const photos = new LocalPhotoStorage(PORT, config.presignedUrlTtlSeconds);
 const runtime = createRuntime({
@@ -30,8 +46,7 @@ const runtime = createRuntime({
   useAwsTranscribe: false,
 });
 
-await seedDemoDirectory(runtime);
-await seedExampleHandoff(runtime);
+if (!seed) await seedOperations(runtime);
 const intelligenceHandler = buildIntelligenceHandler(runtime);
 const incidentsHandler = buildIncidentsHandler(runtime);
 const sheltersHandler = buildSheltersHandler(runtime);
@@ -115,19 +130,9 @@ function matchRoute(method: string, pathname: string): {
   return null;
 }
 
-const queueStreams = new Set<http.ServerResponse>();
-const queueRoutes = /^(?:\/incidents|\/tasks|\/volunteers|\/donations|\/shelters)(?:\/|$)/;
-
-function sendQueueUpdate() {
-  for (const stream of queueStreams) {
-    if (!stream.write('data: refresh\n\n')) stream.end();
-  }
-}
-
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin ?? 'http://localhost:3000';
-  const localOrigin = /^http:\/\/(?:localhost|127\.0\.0\.1):300[01]$/.test(origin);
-  if (localOrigin) {
+  if (/^http:\/\/(?:localhost|127\.0\.0\.1):300[01]$/.test(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,PUT,OPTIONS');
@@ -143,35 +148,18 @@ const server = http.createServer(async (req, res) => {
   }
 
   const url = new URL(req.url ?? '/', `http://localhost:${PORT}`);
-  if (req.method === 'GET' && url.pathname === '/local-queue-updates') {
+  if (req.method === 'GET' && url.pathname === '/local/simulated-traffic' && seed?.simulatedTraffic) {
     const role = req.headers['x-dev-role'];
-    if (
-      !localOrigin ||
-      typeof role !== 'string' ||
-      !['ADMIN', 'NGO', 'VOLUNTEER'].includes(role) ||
-      typeof req.headers['x-dev-user-id'] !== 'string' ||
-      !req.headers['x-dev-user-id'].trim()
-    ) {
-      res.writeHead(403).end();
+    if ((role !== 'ADMIN' && role !== 'NGO') || typeof req.headers['x-dev-user-id'] !== 'string') {
+      res.writeHead(403, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+        error: { code: 'FORBIDDEN', message: 'Coordinator workspace required' },
+      }));
       return;
     }
-    if (queueStreams.size >= 64) {
-      res.writeHead(503).end();
-      return;
-    }
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-store',
-    });
-    res.write('data: refresh\n\n');
-    queueStreams.add(res);
-    const heartbeat = setInterval(() => {
-      if (!res.write(': heartbeat\n\n')) res.end();
-    }, 20000);
-    res.on('close', () => {
-      clearInterval(heartbeat);
-      queueStreams.delete(res);
-    });
+    const area = url.searchParams.get('areaId');
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({
+      ...seed.simulatedTraffic, rows: seed.simulatedTraffic.rows.filter(row => row.areaId === area),
+    }));
     return;
   }
   if (url.pathname.startsWith('/local-photo/')) {
@@ -238,11 +226,6 @@ const server = http.createServer(async (req, res) => {
     ...(result.headers as Record<string, string> | undefined),
   });
   res.end(result.body ?? '');
-  if (
-    ['POST', 'PATCH', 'PUT'].includes(event.requestContext.http.method) &&
-    queueRoutes.test(url.pathname) &&
-    (result.statusCode ?? 200) < 300
-  ) sendQueueUpdate();
 });
 
 server.listen(PORT, '127.0.0.1', () => {

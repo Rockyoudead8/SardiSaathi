@@ -26,21 +26,6 @@ export interface UpsertVolunteerProfileRequest {
   lng?: number;
 }
 
-export const HANDOFF_BLOCK_REASONS = {
-  LOCATION_UNCLEAR: 'Could not find the location',
-  RECIPIENT_UNAVAILABLE: 'Recipient unavailable',
-  SUPPLIES_UNAVAILABLE: 'Supplies unavailable',
-  PARTIAL_DELIVERY: 'Only some supplies were delivered',
-  UNSAFE: 'Unsafe to continue',
-  OTHER: 'Other',
-} as const;
-
-export type HandoffBlockReason = keyof typeof HANDOFF_BLOCK_REASONS;
-
-export type HandoffOutcome =
-  | { outcome: 'DELIVERED' }
-  | { outcome: 'BLOCKED'; reason: HandoffBlockReason };
-
 export interface TaskRecord {
   taskId: string;
   taskType: TaskType;
@@ -58,20 +43,10 @@ export interface TaskRecord {
   evidenceObjectKey?: string;
   evidenceDownloadUrl?: string;
   resourceUsage?: Array<{ itemCategory: string; quantity: number; unit: string }>;
-  progressNotes: Array<{
-    timestamp: string;
-    actorId: string;
-    note: string;
-    status: TaskStatus;
-    handoff?: HandoffOutcome;
-  }>;
+  progressNotes: Array<{ timestamp: string; actorId: string; note: string; status: TaskStatus }>;
   createdAt: string;
   updatedAt: string;
   isSyntheticDemo?: boolean;
-}
-
-export function isAssistanceHandoff(task: Pick<TaskRecord, 'taskType' | 'incidentId'>): boolean {
-  return task.taskType === 'ASSISTANCE' && Boolean(task.incidentId);
 }
 
 export interface CreateTaskRequest {
@@ -92,13 +67,11 @@ export interface AcceptTaskRequest {
 
 export interface UpdateTaskStatusRequest {
   status: 'IN_PROGRESS' | 'REASSIGNMENT_REQUESTED' | 'CANCELLED' | 'COMPLETED';
-  handoffBlockReason?: HandoffBlockReason;
   note?: string;
   resourceUsage?: Array<{ itemCategory: string; quantity: number; unit: string }>;
 }
 
 export interface CompleteTaskRequest {
-  handoffDelivered?: true;
   evidenceObjectKey: string;
   note?: string;
   resourceUsage?: Array<{ itemCategory: string; quantity: number; unit: string }>;

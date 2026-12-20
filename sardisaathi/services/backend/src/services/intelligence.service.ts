@@ -1,5 +1,6 @@
 import type { AreaDefinition, BackendConfig } from '../lib/config.js';
 import { resolveArea } from '../lib/config.js';
+import { groupMapActivity, type VolunteerProfile } from '@sardisaathi/shared-contracts';
 import type {
   ColdWaveAlert,
   IncidentSummaryCounts,
@@ -221,7 +222,7 @@ export class IntelligenceService {
         isStale: true,
         provenance: {
           sourceType: 'SYSTEM_ESTIMATE',
-          sourceName: 'SardiSaathi Fallback (Weather Provider Unavailable)',
+          sourceName: 'Raahat Fallback (Weather Provider Unavailable)',
           observedAt: nowIso,
           updatedAt: nowIso,
           areaId: area.areaId,
@@ -310,13 +311,16 @@ export class IntelligenceService {
     };
   }
 
-  async getRiskMap(areaId: string): Promise<IntelligenceRiskMapResponse> {
+  async getRiskMap(areaId: string, auth?: AuthContext): Promise<IntelligenceRiskMapResponse> {
     const area = resolveArea(areaId);
     const nowIso = new Date().toISOString();
-    const [{ weather }, incidents, shelters] = await Promise.all([
+    const volunteerView = auth?.isAuthenticated && auth.role === 'VOLUNTEER';
+    const citizenView = !auth || auth.role === 'PUBLIC' || auth.role === 'CITIZEN';
+    const [{ weather }, incidents, shelters, volunteers] = await Promise.all([
       this.getWeather(area.areaId),
       this.store.queryGsi<StoredIncident>('GSI1', `AREA#${area.areaId}#INCIDENTS`),
       this.store.queryGsi<StoredShelter>('GSI3', `AREA#${area.areaId}#SHELTER`),
+      citizenView ? this.store.queryGsi<StoreItem & VolunteerProfile>('GSI3', `AREA#${area.areaId}#VOLUNTEER`) : undefined,
     ]);
 
     const { highestLevel } = evaluateColdWaveAlerts(weather, this.config.coldWaveThresholds);
@@ -335,7 +339,11 @@ export class IntelligenceService {
       areaId: area.areaId,
       updatedAt: nowIso,
       privacyNote:
-        'Public map shows area-level zone aggregates and verified shelters only. Exact locations of vulnerable individuals are restricted to authorised responders.',
+        'Activity markers show approximate neighbourhoods, not individual locations.',
+      activeVolunteers: volunteers && groupMapActivity(volunteers.filter(v => v.available || v.activeTaskCount > 0)),
+      helpNeeded: volunteerView ? groupMapActivity(activeIncidents
+        .filter(i => i.sourceType === 'VERIFIED_REPORT' && i.status === 'ASSISTANCE_REQUIRED')
+        .map(i => ({ lat: i.approximateLat, lng: i.approximateLng }))) : undefined,
       zones: [
         {
           areaId: area.areaId,
@@ -349,7 +357,7 @@ export class IntelligenceService {
           availableShelterBeds,
           provenance: {
             sourceType: 'OPERATIONAL_RECORD',
-            sourceName: 'SardiSaathi Area Risk Aggregator',
+            sourceName: 'Raahat Area Risk Aggregator',
             observedAt: nowIso,
             updatedAt: nowIso,
             areaId: area.areaId,
@@ -421,7 +429,7 @@ export class IntelligenceService {
       provenance: {
         sourceType:
           verifiedActive > 0 && reportedUnverified === 0 ? 'VERIFIED_REPORT' : 'OPERATIONAL_RECORD',
-        sourceName: 'SardiSaathi Incident Store',
+        sourceName: 'Raahat Incident Store',
         observedAt: nowIso,
         updatedAt: nowIso,
         areaId: area.areaId,
@@ -462,7 +470,7 @@ export class IntelligenceService {
       staleInventoryShelters,
       provenance: {
         sourceType: 'OPERATIONAL_RECORD',
-        sourceName: 'SardiSaathi Verified Shelters',
+        sourceName: 'Raahat Verified Shelters',
         observedAt: nowIso,
         updatedAt: nowIso,
         areaId: area.areaId,
@@ -595,7 +603,7 @@ export class IntelligenceService {
       unassignedTasks: tasks.filter((t) => t.status === 'AVAILABLE').length,
       provenance: {
         sourceType: 'OPERATIONAL_RECORD',
-        sourceName: 'SardiSaathi Volunteer & Task Registry',
+        sourceName: 'Raahat Volunteer & Task Registry',
         observedAt: nowIso,
         updatedAt: nowIso,
         areaId: area.areaId,

@@ -3,22 +3,17 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronRight, LoaderCircle } from 'lucide-react';
 import { useSession, type SessionState } from '@/lib/auth/session';
-import { apiClient as api, watchLocalQueue } from '@/lib/api/client';
+import { apiClient as api } from '@/lib/api/client';
+import { formatDelhiTime as time } from '@/lib/delhi-time';
 import type { OperationalIncidentView as Incident, UserRole } from '@sardisaathi/shared-contracts';
+
+export { time };
 
 export const human = (s: string) =>
   s
     .toLowerCase()
     .replaceAll('_', ' ')
     .replace(/^./, (x) => x.toUpperCase());
-export const time = (v: string, short = false) =>
-  new Date(v).toLocaleString('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    ...(!short ? { day: 'numeric', month: 'short' } : {}),
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  });
 export const canDispatch = (role: UserRole) => role === 'ADMIN' || role === 'NGO';
 export const closed = (i: Incident) =>
   ['RESOLVED', 'DUPLICATE', 'CANCELLED', 'UNABLE_TO_RESOLVE'].includes(i.status);
@@ -35,15 +30,12 @@ export const donations = async (s: SessionState) =>
   (await api.listDonations(s, { areaId: s.areaId })).data;
 export const tasks = async (s: SessionState) => (await api.listNearbyTasks(s)).data;
 export type Run = (action: () => Promise<unknown>, message?: string) => Promise<boolean>;
-export const ACTIVE_QUEUE_REFRESH_MS = 2000;
-
-export function useData<T>(load: (s: SessionState) => Promise<T>, poll: boolean | number = false) {
+export function useData<T>(load: (s: SessionState) => Promise<T>, poll = false) {
   const s = useSession(),
     [data, set] = useState<T>(),
     [error, fail] = useState(''),
     [notice, notify] = useState(''),
-    [busy, toggle] = useState(false),
-    [live, showLive] = useState(false);
+    [busy, toggle] = useState(false);
   const generation = useRef(0),
     fn = useRef(load),
     pending = useRef(false);
@@ -64,56 +56,17 @@ export function useData<T>(load: (s: SessionState) => Promise<T>, poll: boolean 
     }
   }, [s]);
   useEffect(() => {
-    let stopped = false;
-    let refreshing = false;
-    let queued = false;
-    let connected = false;
-    let lastRefresh = Date.now();
-    const refresh = async (initial = false) => {
-      if (stopped || (!initial && document.hidden)) return;
-      if (pending.current || refreshing) {
-        queued = true;
-        return;
-      }
-      queued = false;
-      refreshing = true;
-      try {
-        await reload();
-        lastRefresh = Date.now();
-      } finally {
-        refreshing = false;
-        if (queued) {
-          queued = false;
-          void refresh();
-        }
-      }
-    };
-    const onReturn = () => void refresh();
-    void refresh(true);
-    showLive(false);
-    const stopStream = typeof poll === 'number'
-      ? watchLocalQueue(s, onReturn, (open) => {
-          if (stopped) return;
-          connected = open;
-          showLive(open);
-        })
+    void reload();
+    const t = poll
+      ? setInterval(() => {
+          if (!document.hidden && !pending.current) void reload();
+        }, 60000)
       : undefined;
-    const t = poll ? setInterval(() => {
-      if (queued || !connected || Date.now() - lastRefresh >= 10000) void refresh();
-    }, typeof poll === 'number' ? poll : 60000) : undefined;
-    if (typeof poll === 'number') {
-      document.addEventListener('visibilitychange', onReturn);
-      window.addEventListener('focus', onReturn);
-    }
     return () => {
-      stopped = true;
       clearInterval(t);
-      stopStream?.();
-      document.removeEventListener('visibilitychange', onReturn);
-      window.removeEventListener('focus', onReturn);
       invalidate();
     };
-  }, [reload, poll, invalidate, s]);
+  }, [reload, poll, invalidate]);
   const run: Run = async (action, msg = 'Saved') => {
     if (pending.current) return false;
     pending.current = true;
@@ -149,7 +102,7 @@ export function useData<T>(load: (s: SessionState) => Promise<T>, poll: boolean 
       {notice}
     </div>
   ) : null;
-  return { s, data, run, busy, feedback, reload, live };
+  return { s, data, run, busy, feedback, reload };
 }
 export function Panel({
   title,
@@ -179,10 +132,7 @@ export function Panel({
   );
 }
 export function Tag({ value }: { value: string }) {
-  const label = value === 'CRITICAL' ? 'Critical priority'
-    : value === 'SEVERE' ? 'Severe alert'
-    : human(value);
-  return <span className={'tag ' + value}>{label}</span>;
+  return <span className={'tag ' + value}>{human(value)}</span>;
 }
 export function Empty({ children }: { children: React.ReactNode }) {
   return <p className="empty">{children}</p>;

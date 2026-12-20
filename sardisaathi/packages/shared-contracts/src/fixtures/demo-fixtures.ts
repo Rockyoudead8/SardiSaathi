@@ -75,7 +75,7 @@ export const DEMO_INTELLIGENCE_OVERVIEW_FIXTURE: IntelligenceOverviewResponse = 
     resolvedLast24h: 2,
     provenance: {
       sourceType: 'OPERATIONAL_RECORD',
-      sourceName: 'SardiSaathi Incident Store (Demo)',
+      sourceName: 'Raahat Incident Store (Demo)',
       observedAt: '2026-12-17T20:30:00.000Z',
       updatedAt: '2026-12-17T20:30:00.000Z',
       areaId: DEMO_AREA_ID,
@@ -93,7 +93,7 @@ export const DEMO_INTELLIGENCE_OVERVIEW_FIXTURE: IntelligenceOverviewResponse = 
     staleInventoryShelters: 0,
     provenance: {
       sourceType: 'OPERATIONAL_RECORD',
-      sourceName: 'SardiSaathi Shelter Registry (Demo)',
+      sourceName: 'Raahat Shelter Registry (Demo)',
       observedAt: '2026-12-17T20:25:00.000Z',
       updatedAt: '2026-12-17T20:30:00.000Z',
       areaId: DEMO_AREA_ID,
@@ -198,6 +198,17 @@ export const DEMO_DONATION_DEMAND_FIXTURE: DonationDemandItem[] = [
 ];
 
 export const DEMO_REWARDS_CATALOGUE_FIXTURE: RewardCatalogueItem[] = [
+  ...[
+    { rewardId: 'demo-zomato', title: 'Zomato meal voucher', description: 'Example: ₹100 off a meal order.', pointsCost: 200 },
+    { rewardId: 'demo-zepto', title: 'Zepto essentials voucher', description: 'Example: ₹75 off a grocery basket.', pointsCost: 150 },
+    { rewardId: 'demo-itc', title: 'ITC pantry essentials', description: 'Example: a pantry bundle of snacks and staples.', pointsCost: 350 },
+    { rewardId: 'demo-transit', title: 'Community transit pass', description: 'Example: travel credit for a donation drop-off.', pointsCost: 125 },
+  ].map((offer): RewardCatalogueItem => ({
+    ...offer,
+    demoOnly: true,
+    redeemable: false,
+    disclaimer: 'Concept offer only. No brand affiliation, real coupon or redemption.',
+  })),
   {
     rewardId: 'demo-winter-kit', title: 'Winter Kit Store Credit (Simulated Demo)',
     description: 'A sample offer for a wool cap and gloves.', pointsCost: 300,

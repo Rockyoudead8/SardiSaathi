@@ -5,6 +5,8 @@ import { Errors } from '../lib/errors.js';
 import { getRouteKey, handleError, jsonResponse, parseJsonBody } from '../lib/http.js';
 import { getDefaultRuntime, type BackendRuntime } from './runtime.js';
 
+const publicPhone = z.string().trim().regex(/^\+?[0-9]{7,15}$/, 'Enter a public number with 7–15 digits and an optional leading +');
+
 const createShelterSchema = z.object({
   name: z.string().min(2).max(160),
   areaId: z.string().min(2).max(64),
@@ -16,6 +18,7 @@ const createShelterSchema = z.object({
   operatingStatus: z.enum(['OPEN', 'LIMITED', 'FULL', 'CLOSED']).optional(),
   verified: z.boolean().optional(),
   amenities: z.array(z.string().max(64)).optional(),
+  publicPhone: publicPhone.optional(),
   initialInventory: z
     .array(
       z.object({
@@ -34,6 +37,7 @@ const updateShelterSchema = z.object({
   occupiedBeds: z.number().int().min(0).max(2000).optional(),
   verified: z.boolean().optional(),
   amenities: z.array(z.string().max(64)).optional(),
+  publicPhone: publicPhone.nullable().optional(),
 });
 
 const updateInventorySchema = z.object({

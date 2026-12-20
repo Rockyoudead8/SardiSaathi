@@ -3,13 +3,13 @@ import React from 'react';
 type Tone = 'slate' | 'sky' | 'amber' | 'orange' | 'red' | 'emerald' | 'indigo';
 
 const TONE_CLASSES: Record<Tone, string> = {
-  slate: 'bg-neutral-100 text-black border-neutral-200',
-  sky: 'bg-neutral-100 text-black border-neutral-200',
-  amber: 'bg-neutral-100 text-black border-neutral-200',
-  orange: 'bg-neutral-100 text-black border-neutral-200',
-  red: 'bg-neutral-100 text-black border-neutral-200',
-  emerald: 'bg-neutral-100 text-black border-neutral-200',
-  indigo: 'bg-neutral-100 text-black border-neutral-200',
+  slate: 'bg-slate-100 text-slate-700 border-slate-200',
+  sky: 'bg-sky-50 text-sky-800 border-sky-200',
+  amber: 'bg-amber-50 text-amber-800 border-amber-200',
+  orange: 'bg-orange-50 text-orange-800 border-orange-200',
+  red: 'bg-red-50 text-red-800 border-red-200',
+  emerald: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  indigo: 'bg-indigo-50 text-indigo-800 border-indigo-200',
 };
 
 const VALUE_TONES: Record<string, Tone> = {
@@ -59,7 +59,7 @@ export function StatusBadge({
   const resolvedTone = tone ?? VALUE_TONES[value] ?? 'slate';
   return (
     <span
-      className={`inline-flex items-center  border px-2.5 py-0.5 text-xs font-medium ${TONE_CLASSES[resolvedTone]}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${TONE_CLASSES[resolvedTone]}`}
     >
       {label ?? value.replace(/_/g, ' ')}
     </span>

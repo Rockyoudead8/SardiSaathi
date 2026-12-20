@@ -30,6 +30,7 @@ export interface StoredShelter extends StoreItem {
   occupiedBeds: number;
   availableBeds: number;
   amenities: string[];
+  publicPhone?: string | null;
   updatedAt: string;
   isSyntheticDemo?: boolean;
 }
@@ -68,6 +69,7 @@ function toPublicShelter(item: StoredShelter): ShelterPublicView {
     occupiedBeds: item.occupiedBeds,
     availableBeds: item.availableBeds,
     amenities: item.amenities,
+    ...(item.publicPhone ? { publicPhone: item.publicPhone } : {}),
     updatedAt: item.updatedAt,
     isSyntheticDemo: item.isSyntheticDemo,
   };
@@ -173,6 +175,7 @@ export class SheltersService {
       occupiedBeds: occupied,
       availableBeds,
       amenities: req.amenities ?? [],
+      ...(req.publicPhone ? { publicPhone: req.publicPhone } : {}),
       updatedAt: now,
     };
 
@@ -239,6 +242,7 @@ export class SheltersService {
         operatingStatus: req.operatingStatus ?? current.operatingStatus,
         verified: req.verified ?? current.verified,
         amenities: req.amenities ?? current.amenities,
+        ...(req.publicPhone !== undefined ? { publicPhone: req.publicPhone } : {}),
         updatedAt: now,
       },
       conditions: [

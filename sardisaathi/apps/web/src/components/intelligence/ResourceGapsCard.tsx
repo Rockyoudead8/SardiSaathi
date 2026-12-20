@@ -24,24 +24,24 @@ export function ResourceGapsCard({ gaps }: { gaps: ResourceGapItem[] }) {
                 ? Math.min(100, Math.round((gap.availableShelterStock / gap.estimatedActiveNeed) * 100))
                 : 100;
             return (
-              <div key={`${gap.areaId}-${gap.itemCategory}`} className="border border-neutral-200 p-3">
+              <div key={`${gap.areaId}-${gap.itemCategory}`} className="rounded-xl border border-slate-200 p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-black">
+                  <span className="text-sm font-semibold text-slate-900">
                     {gap.itemCategory.replace(/_/g, ' ')}
                   </span>
                   <StatusBadge value={gap.severity} />
                 </div>
-                <div className="mt-1.5 flex justify-between text-xs text-black">
+                <div className="mt-1.5 flex justify-between text-xs text-slate-600">
                   <span>
                     In stock: <strong>{gap.availableShelterStock}</strong> {gap.unit}
                   </span>
                   <span>
-                    Shortage: <strong className="text-black">{gap.shortageQuantity}</strong> {gap.unit}
+                    Shortage: <strong className="text-red-700">{gap.shortageQuantity}</strong> {gap.unit}
                   </span>
                 </div>
-                <div className="mt-2 h-2 w-full overflow-hidden bg-neutral-100">
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
                   <div
-                    className="h-full bg-black"
+                    className="h-full rounded-full bg-sky-600"
                     style={{ width: `${pct}%` }}
                   />
                 </div>

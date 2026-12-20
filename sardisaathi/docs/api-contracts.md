@@ -31,13 +31,16 @@ Report and donation creation accept an optional `photoObjectKey` from the privat
 | GET | `/intelligence/overview/authenticated?areaId=...` | Same overview via Cognito JWT authorizer | Authenticated roles |
 | GET | `/intelligence/weather?areaId=...` | Current conditions & 24h forecast with provenance/freshness | Public-safe |
 | GET | `/intelligence/alerts?areaId=...` | Deterministic threshold cold-wave alerts | Public-safe |
-| GET | `/intelligence/risk-map?areaId=...` (alias `/intelligence/map`) | Area zone aggregates & verified public shelters only (no private incident coords) | Public-safe |
+| GET | `/intelligence/risk-map?areaId=...` (alias `/intelligence/map`) | Zone totals, verified shelters and anonymous neighbourhood counts of volunteers on duty or on an assignment | Public-safe |
+| GET | `/intelligence/risk-map/authenticated?areaId=...` | Role-aware map. Volunteers see neighbourhood counts of verified incidents awaiting assistance. Records without coordinates are counted separately. | JWT |
 | GET | `/intelligence/resource-gaps?areaId=...` | Estimated demand vs verified shelter stock gaps | Public-safe |
 | GET | `/intelligence/areas/{areaId}/signals` | Area operational signal summary | Public-safe / role-scoped |
 
 Use a configured area ID such as `delhi-north-demo`. Weather measurements can be null during an outage without a recent cached snapshot. Check isStale before presenting alerts. The INFO level represents routine monitoring. With includeSummary=true, the overview can include a templated summary. Only authenticated coordinators can invoke a configured Bedrock model.
 
 ## 2. Incidents
+
+Voice-originated requests may carry an optional `voiceTurn` UUID query parameter for diagnostic correlation with a backend request ID. It does not affect identity, scope, record selection, caching policy or idempotency.
 
 | Method | Path | Purpose | Access |
 |---|---|---|---|
@@ -59,11 +62,13 @@ Incident creation accepts an optional UUID `idempotencyKey`. The first request a
 | PATCH | `/shelters/{id}/inventory` | Absolute set or conditional delta (prevents negative stock) | `ADMIN`, `NGO` |
 | POST | `/shelters/{id}/reservations` | Atomic `TransactWrite` bed reservation | `ADMIN`, `NGO`, `VOLUNTEER` |
 
+Shelter records may include an optional `publicPhone`, intended only for a publicly listed shelter number. Admin/NGO can set it on create or update; `null` on update clears it. Citizen booking requests use the incident workflow with a preferred shelter and do not change occupancy.
+
 ## 4. Volunteers & Tasks
 
 | Method | Path | Purpose | Access |
 |---|---|---|---|
-| GET | `/volunteers/nearby?areaId=...` | Available volunteers. Add `includeOffDuty=true` for the full shift roster. | `ADMIN`, `NGO` |
+| GET | `/volunteers/nearby?areaId=...` | Available volunteers | `ADMIN`, `NGO` |
 | PUT | `/volunteers/profile` | Upsert own volunteer profile (identity derived from JWT) | `VOLUNTEER`, `ADMIN` |
 | GET | `/tasks/nearby?areaId=...` | Ranked available + assigned tasks for volunteers. Coordinators supplying areaId see all area tasks | `VOLUNTEER`, `ADMIN`, `NGO` |
 | POST | `/tasks` | Create assistance/pickup/delivery task | `ADMIN`, `NGO` |
@@ -72,9 +77,7 @@ Incident creation accepts an optional UUID `idempotencyKey`. The first request a
 | PATCH | `/tasks/{id}/status` | Progress update (`IN_PROGRESS`, `REASSIGNMENT_REQUESTED`, `CANCELLED`). Admin/NGO can also approve standalone evidence with `COMPLETED` | Assigned `VOLUNTEER` / `ADMIN` / `NGO` |
 | POST | `/tasks/{id}/complete` | Submit private `evidence/*` key; transitions incident to `RESOLUTION_PENDING_VERIFICATION` | Assigned `VOLUNTEER` |
 
-For an incident-linked assistance task, the assigned volunteer can include a `handoffBlockReason` with `REASSIGNMENT_REQUESTED`. Partial deliveries and other unlisted issues require an explanatory note for the coordinator. When submitting a completed handoff, send `handoffDelivered: true` with the private evidence key and record the actual blanket count if the task requires blankets. The coordinator must send the reviewed progress entry’s timestamp as `reviewedHandoffAt` when resolving that incident. Structured handoff submission and resolution check that a private photo is available in evidence storage. Resolution also checks that the reviewed submission is current. Token-based incident tracking exposes only a `coordinatorFollowUp` flag for blocked work.
-
-## 5. Donations & SardiPoints
+## 5. Donations & Seva Points
 
 | Method | Path | Purpose | Access |
 |---|---|---|---|
@@ -83,8 +86,8 @@ For an incident-linked assistance task, the assigned volunteer can include a `ha
 | GET | `/donations/demand?areaId=...` | Verified local shortages | Public-safe |
 | GET | `/donations/{id}` | Track donation (`X-Tracking-Token`, owner, or ops role) | Token / Donor / Ops |
 | POST | `/donations/{id}/handover` | Record handover (`PENDING_VERIFICATION`) | `VOLUNTEER`, `ADMIN`, `NGO` |
-| POST | `/donations/{id}/verify` | Verify actual receipt & atomically/idempotently credit SardiPoints once | `ADMIN`, `NGO` |
-| GET | `/rewards/balance` | Authenticated user's SardiPoints balance | Authenticated |
+| POST | `/donations/{id}/verify` | Verify actual receipt & atomically/idempotently credit Seva Points once | `ADMIN`, `NGO` |
+| GET | `/rewards/balance` | Authenticated user's Seva Points balance | Authenticated |
 | GET | `/rewards/ledger` | Append-only reward transactions | Authenticated |
 | GET | `/rewards/catalogue` | Simulated demo rewards (`demoOnly: true`, `redeemable: false`) | Public |
 

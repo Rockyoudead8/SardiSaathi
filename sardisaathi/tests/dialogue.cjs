@@ -1,6 +1,71 @@
 const assert = require('node:assert/strict');
 const { Dialogue } = require('../apps/web/src/lib/voice/dialogue');
-const { MOCK_INCIDENTS, MOCK_TASKS } = require('../apps/web/src/lib/mocks/admin.mock');
+const { MOCK_INCIDENTS, MOCK_TASKS, MOCK_VOLUNTEERS } = require('../apps/web/src/lib/mocks/admin.mock');
+
+async function operationalChecks(s) {
+  const citizen = new Dialogue(s, false, 'en');
+  await citizen.turn('I need a blanket near Civil Lines');
+  assert.match((await citizen.turn('How many volunteers are nearby?')).say, /on duty or already on an assignment.*how many/is);
+  const review = await citizen.turn('two');
+  assert(review.pending);
+  const offers = await citizen.turn('show reward offers');
+  assert.equal(offers.review, review.review);
+  assert.match(offers.say, /cannot be redeemed/);
+  const before = MOCK_INCIDENTS.length;
+  const photoDraft = new Dialogue(s, false, 'en');
+  assert((await photoDraft.turn('Two people need blankets near Civil Lines')).pending);
+  let finishUpload;
+  const attaching = photoDraft.confirmWithPhoto(() => new Promise(resolve => { finishUpload = resolve; }));
+  await photoDraft.cancel();
+  finishUpload('evidence/test-photo.png');
+  await assert.rejects(attaching, /draft changed/);
+  assert.equal(MOCK_INCIDENTS.length, before);
+  for (const phrase of ['There is immediate danger here', 'यहाँ खतरा है', 'hum khatre mein hain']) {
+    const answer = await citizen.turn(phrase);
+    assert(answer.danger && !answer.pending);
+    assert.match(answer.say, /112/);
+  }
+  await citizen.turn('yes');
+  assert.equal(MOCK_INCIDENTS.length, before);
+  const guest = new Dialogue({ ...s, role: 'PUBLIC', userId: undefined, isAuthenticated: false }, false, 'en');
+  assert.match((await guest.turn('my points history')).say, /sign in/i);
+
+  const volunteer = { ...s, userId: 'vol-demo-1', role: 'VOLUNTEER' };
+  const profile = MOCK_VOLUNTEERS.find(x => x.volunteerId === volunteer.userId);
+  const original = structuredClone(profile);
+  const storage = new Map();
+  const tab = { getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) };
+  const v = new Dialogue(volunteer, true, 'en', tab);
+  const command = profile.available ? 'go off duty' : 'go on duty';
+  assert.match((await v.turn('Am I on duty?')).say, /you are (on|off) duty/i);
+  assert((await v.turn(command)).pending);
+  assert.deepEqual(profile, original);
+  v.detach();
+  const resumed = new Dialogue(volunteer, true, 'en', tab);
+  assert(!(await resumed.turn('yes')).completed);
+  assert((await resumed.turn('Review restored task')).pending);
+  assert((await resumed.turn('yes')).completed);
+  assert.deepEqual(profile, { ...original, available: !original.available });
+  profile.available = original.available;
+  const pickup = { ...MOCK_TASKS[0], taskId: 'pickup-voice-test', title: 'Test pickup',
+    taskType: 'DONATION_PICKUP', status: 'IN_PROGRESS', assignedVolunteerId: volunteer.userId };
+  MOCK_TASKS.unshift(pickup);
+  try {
+    assert.equal((await resumed.turn('What is my next task?')).tasks[0].taskId, pickup.taskId);
+    for (const phrase of ['The donor is not answering the phone', 'The donor is not responding']) {
+      const issue = await resumed.turn(phrase);
+      assert(issue.pending && !issue.danger);
+      assert.match(issue.review, /reassignment.*Test pickup/i);
+      assert.equal(pickup.status, 'IN_PROGRESS');
+      await resumed.turn('cancel');
+    }
+    await resumed.turn('wrong pickup address');
+    assert.equal((await resumed.turn('yes')).tasks[0].status, 'REASSIGNMENT_REQUESTED');
+  } finally {
+    MOCK_TASKS.splice(MOCK_TASKS.indexOf(pickup), 1);
+    resumed.close();
+  }
+}
 
 async function run() {
   const s = {
@@ -12,6 +77,7 @@ async function run() {
     areaId: 'delhi-north-demo',
   };
   const a = new Dialogue(s, false, 'en');
+  await operationalChecks(s);
   const caller = new Dialogue(s, false, 'hi');
   const mic = 'क्या आपको मेरी आवाज़ आ रही है?';
   const speak = (d, t, hint = {}) => d.turn(t, hint, crypto.randomUUID(), d.context().version, 'voice');

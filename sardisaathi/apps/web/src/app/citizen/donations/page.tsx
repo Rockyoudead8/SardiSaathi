@@ -6,7 +6,7 @@ import { Receipt, useSubmission, type ReceiptData } from '@/components/shared/Su
 import { apiClient } from '@/lib/api/client';
 import { relief } from '@/lib/api/relief';
 import { usePhotoAttachment } from '@/components/shared/PhotoAttachment';
-import { RewardOffers } from '@/components/shared/RewardOffers';
+import { RewardsLink } from '@/components/shared/RewardOffers';
 
 const categories = {
   BLANKETS: /blanket|kambal|कंबल|कम्बल/i,
@@ -19,7 +19,12 @@ const categories = {
 type Category = keyof typeof categories;
 export default function Donate() {
   const [result, save] = useState<ReceiptData>();
-  return result ? <Receipt result={result} reset={() => save(undefined)} /> : <Gift save={save} />;
+  return (
+    <div className="stack">
+      <RewardsLink />
+      {result ? <Receipt result={result} reset={() => save(undefined)} /> : <Gift save={save} />}
+    </div>
+  );
 }
 function Gift({ save }: { save: (result: ReceiptData) => void }) {
   const { s, data, feedback } = useData(async (s) =>
@@ -37,7 +42,10 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
     [contact, phone] = useState(''),
     [review, set] = useState<CreateDonationRequest>();
   const attempt = useRef<{ payload: string; key: string } | null>(null);
-  const demand = data?.find((d) => d.category === category);
+  const quantityInput = useRef<HTMLInputElement>(null);
+  const [selectedId, selectRequest] = useState('');
+  const demand = data?.find((d) => d.demandId === selectedId && d.category === category)
+    ?? data?.find((d) => d.category === category);
   function prepare() {
     if (!category || zone.trim().length < 2) return;
     const draft: CreateDonationRequest = {
@@ -63,8 +71,8 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
   const notice = (
     <p className="notice">
       {s.isAuthenticated
-        ? 'SardiPoints are credited only after authorised receipt verification.'
-        : 'Anonymous donations earn no points. Sign in before registering to earn SardiPoints.'}
+        ? 'Seva Points are credited only after authorised receipt verification.'
+        : 'Anonymous donations earn no points. Sign in before registering to earn Seva Points.'}
     </p>
   );
   if (review)
@@ -98,8 +106,25 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
       </Panel>
     );
   return (
-    <div className="split">
-      <Panel title="Donate supplies">
+    <div className="stack">
+      <Panel title="Verified local needs">
+        {feedback}
+        {data?.map((d) => (
+          <div className="row" key={d.demandId}>
+            <div>
+              <b>{human(d.category)} · {d.neededQuantity - d.fulfilledQuantity} {d.unit} requested</b>
+              <small>{human(d.urgency)} · Coordinator request · {time(d.updatedAt)}</small>
+            </div>
+            <button type="button" className="quiet" onClick={() => {
+              selectRequest(d.demandId);
+              item(d.category);
+              quantityInput.current?.focus();
+            }}>Offer {human(d.category).toLowerCase()}</button>
+          </div>
+        ))}
+        {data && !data.length && <Empty>No open requests in this area. You can still offer supplies below.</Empty>}
+      </Panel>
+      <Panel title="Your offer">
         <form
           className="stack"
           onSubmit={(e) => {
@@ -107,11 +132,13 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
             prepare();
           }}
         >
-          {notice}
           <div className="fields">
             <label>
               Supply
-              <select required value={category} onChange={(e) => item(e.target.value as Category)}>
+              <select required value={category} onChange={(e) => {
+                selectRequest('');
+                item(e.target.value as Category);
+              }}>
                 <option value="">Choose supply</option>
                 {Object.keys(categories).map((c) => (
                   <option key={c} value={c}>
@@ -123,6 +150,7 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
             <label>
               Quantity
               <input
+                ref={quantityInput}
                 type="number"
                 required
                 min={1}
@@ -174,9 +202,12 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
             <input maxLength={120} value={contact} onChange={(e) => phone(e.target.value)} />
           </label>
           <small>
-            Registration is an offer. A coordinator must arrange collection. Please register one
-            category at a time.
+            {method === 'PICKUP'
+              ? 'A coordinator must arrange pickup. Add a private contact if you want to be reached.'
+              : 'Wait for a coordinator to confirm the drop-off place and time before travelling.'}
+            {' '}Registration is an offer, not a confirmed handover.
           </small>
+          {notice}
           {photo.picker}
           {photo.preview}
           <button className="primary" disabled={zone.trim().length < 2}>
@@ -184,31 +215,6 @@ function Gift({ save }: { save: (result: ReceiptData) => void }) {
           </button>
         </form>
       </Panel>
-      <div className="stack">
-        <RewardOffers />
-        <Panel title="Verified local needs">
-          {feedback}
-          {data?.map((d) => (
-            <button
-              type="button"
-              key={d.demandId}
-              className="row w-full text-left"
-              onClick={() => item(d.category)}
-            >
-              <span>
-                <b>{human(d.category)}</b>
-                <small>
-                  {time(d.updatedAt)} · {human(d.urgency)}
-                </small>
-              </span>
-              <span className="link">
-                {d.neededQuantity - d.fulfilledQuantity} {d.unit}
-              </span>
-            </button>
-          ))}
-          {data && !data.length && <Empty>No current requests in this area.</Empty>}
-        </Panel>
-      </div>
     </div>
   );
 }

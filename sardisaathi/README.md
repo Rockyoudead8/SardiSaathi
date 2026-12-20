@@ -11,7 +11,7 @@ npm ci
 npm run demo
 ```
 
-Open [the app](http://127.0.0.1:3000/) and select **Admin** in the demo role menu. Keep **North Delhi** selected to see the single labeled example blanket report and its linked handoff. New reports and donations arrive through the local API when submitted. No AWS credentials or environment file are required. The local HTTP API runs at `http://127.0.0.1:4000`. It uses the same handlers as Lambda with an in-memory store. The local backend streams queue changes to Dispatch and Volunteer on successful writes. Deployed API clients refresh visible queues by polling. Restarting the local backend resets all demo changes. Use synthetic data only.
+Open [the app](http://127.0.0.1:3000/) and select **Admin** in the demo role menu. Keep **North Delhi** selected to see seeded records. No AWS credentials or environment file are required. The local HTTP API runs at `http://127.0.0.1:4000`. It uses the same handlers as Lambda with an in-memory store. Restarting the backend resets all demo changes. Use synthetic data only.
 
 Weather comes from Open-Meteo when available. Leaflet loads OpenStreetMap tiles over the internet. The weather card labels its source and time. Stale or missing weather suppresses new threshold alerts. Demo records do not represent live assistance. The browser never caches private reports for offline use.
 
@@ -19,13 +19,24 @@ Weather comes from Open-Meteo when available. Leaflet loads OpenStreetMap tiles 
 
 `npm run demo` builds the pages before serving them, avoiding first-click compilation. To restart that same local build without compiling again, use `npm run demo:start`. After editing the app, run `npm run demo` to refresh the build, or use `npm run dev` for Turbopack hot reload. The launchers use the same ports; run one at a time.
 
+To use the expanded Raahat demo dataset, set `RAAHAT_LOCAL_SEED_FILE` to the absolute path of a synthetic snapshot before starting the demo. To generate a new snapshot on Windows from this directory:
+
+```powershell
+npm run contracts
+$env:RAAHAT_LOCAL_SEED_FILE = Join-Path $env:TEMP "raahat-seed-$([guid]::NewGuid()).json"
+node --import tsx services/backend/src/seeds/raahat-fixtures.ts $env:RAAHAT_LOCAL_SEED_FILE
+npm run demo
+```
+
+The expanded snapshot replaces the small default fixtures for that run. It includes 30 days of synthetic activity across all four areas; the analytics page labels the simulated traffic separately.
+
 ## Demo walkthrough
 
 1. From the public or Citizen home choose **Report a need**. Try “बाहर एक बुजुर्ग को कंबल चाहिए” with Hindi speech or type it and select **Suggest needs from description**. Enter a general location and count, review and confirm. Copy both receipt values before leaving. Under **Track status**, paste both into Reference or enter them separately.
 2. Use **Home** before switching roles, or use separate tabs for each role. As Admin, open **Incidents**, find the new report by ID and click **Verify report**. Add instructions and publish the task. Inspect **Dispatch** to see the available task.
 3. As Volunteer, mark yourself on duty and open **Available tasks** on the shift board. Choose a task, confirm acceptance, then open the assignment, start it and attach a synthetic photo. Return as Admin to review the evidence. Report, donation and evidence images use expiring links; the local API holds photos in memory until restart. The browser-only mock records a reference only.
 4. Open **Shelters** to update capacity or adjust stock. A negative quantity removes supplies. Add a reason for the audit log.
-5. As Citizen register two new blankets for pickup. As Admin, publish the pickup under **Donations**. As Volunteer, accept, start and record physical handover at the collection point. Submit evidence for task review. As Admin verify actual quantities and condition in **Donations**. Check **SardiPoints** as Citizen for the credit and simulated rewards. Anonymous donations earn no points.
+5. As Citizen register two new blankets for pickup. As Admin, publish the pickup under **Donations**. As Volunteer, accept, start and record physical handover at the collection point. Submit evidence for task review. As Admin verify actual quantities and condition in **Donations**. Open **Seva Points** from Donations or Tracking as Citizen to see the credit and simulated offers. Anonymous donations earn no points.
 6. **Analytics** shows recent reports by day and priority, resource gaps, verified activity and a situation summary. Switch to East Delhi for an empty queue.
 
 ## Verification
