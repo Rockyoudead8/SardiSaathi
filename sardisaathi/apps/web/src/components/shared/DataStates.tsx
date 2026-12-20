@@ -72,7 +72,7 @@ export function DemoDataBanner({ isMockMode }: { isMockMode: boolean }) {
   if (!isMockMode) return null;
   return (
     <div className="rounded-xl border border-purple-200 bg-purple-50 px-4 py-2.5 text-xs text-purple-900">
-      <strong className="font-semibold">DEMO DATA (Isolated Mock Service):</strong> Showing synthetic
+      <strong className="font-semibold">Local workspace:</strong> Showing synthetic
       hackathon data because Mock API mode is active. Connect the live SAM/local backend via{' '}
       <code className="rounded bg-purple-100 px-1">NEXT_PUBLIC_API_BASE_URL</code>.
     </div>

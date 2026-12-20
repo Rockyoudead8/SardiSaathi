@@ -119,7 +119,7 @@ export default function Shelters() {
                   {available > 0 && available < count && <small>Fewer beds than your group needs</small>}
                 </p>
                 {h.amenities.length > 0 && <p>{h.amenities.join(' · ')}</p>}
-                <small>{demo && 'Demo shelter · '}Shelter record updated {time(h.updatedAt)}</small>
+                <small>{demo && 'Illustrative listing · '}Shelter record updated {time(h.updatedAt)}</small>
                 <div className="line">
                   <Link className="primary" href={{
                     pathname: shelterHelp.href,
@@ -127,8 +127,8 @@ export default function Shelters() {
                   }}>Request booking</Link>
                   {demo ? (
                     <details>
-                      <summary>Call now (demo)</summary>
-                      <p>Sample call preview. No call is placed for this demo shelter.</p>
+                      <summary>Call information</summary>
+                      <p>Calling is unavailable for this illustrative listing.</p>
                     </details>
                   ) : h.publicPhone ? (
                     <a className="quiet" href={`tel:${h.publicPhone}`}><Phone size={16} aria-hidden="true" /> Call now</a>

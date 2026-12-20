@@ -15,7 +15,7 @@ try {
     if (r.url().includes('127.0.0.1') && r.status() >= 400) console.error(r.status(), r.url());
   });
   page.setDefaultTimeout(18000);
-  const role = (r) => page.getByLabel('Demo role').selectOption(r);
+  const role = (r) => page.getByLabel('Workspace role').selectOption(r);
   const nav = (name) => page.getByRole('navigation').getByText(name, { exact: true }).click();
   const click = (name) => page.getByRole('button', { name, exact: true }).first().click();
   const see = async (label) => {
@@ -80,7 +80,7 @@ try {
       ).ok(),
     );
     await click('Refresh data');
-    await see('Demo evidence reference');
+    await see('Local evidence reference');
     await page.locator('input[type=checkbox]').check();
     await click('Verify resolution');
     await see('Assistance verified');
@@ -92,7 +92,7 @@ try {
     await page.locator('[name=quantity0]').first().fill('2');
     await page.locator('input[type=checkbox]').first().check();
     await click('Submit verification');
-    await see('120 prototype Seva Points');
+    await see('120 Seva Points');
     await nav('Shelters');
     await see('Inventory');
     await page.locator('[name=delta]').first().fill('3');
@@ -110,7 +110,7 @@ try {
     await fits();
     await role('VOLUNTEER');
     await see('Your shift');
-    assert.equal(await page.getByLabel('Demo role').locator('option[value="SHELTER_OPERATOR"]').count(), 0);
+    assert.equal(await page.getByLabel('Workspace role').locator('option[value="SHELTER_OPERATOR"]').count(), 0);
     await role('ADMIN');
     await see('Priority incidents');
     await page.getByLabel('Area', { exact: true }).selectOption('delhi-east-demo');

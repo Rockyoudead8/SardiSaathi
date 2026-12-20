@@ -420,7 +420,7 @@ function Assignment({ t, reload }: { t: TaskRecord; reload: () => Promise<void> 
             <small>
               Avoid faces and identifying details.{' '}
               {s.apiMode === 'mock'
-                ? 'Simulated upload · only a demo reference is submitted.'
+                ? 'Simulated upload · only a local reference is submitted.'
                 : 'The image is stored privately for verification.'}
             </small>
             <button className="primary">Submit evidence for review</button>

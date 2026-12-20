@@ -94,7 +94,7 @@ export default function Review() {
                   </p>
                 ))}
                 {task.evidenceDownloadUrl?.startsWith('https://local-s3-stub.invalid/') && (
-                  <p>Demo evidence reference · {task.evidenceObjectKey}</p>
+                  <p>Local evidence reference · {task.evidenceObjectKey}</p>
                 )}
                 {task.evidenceDownloadUrl && !task.evidenceDownloadUrl.startsWith('https://local-s3-stub.invalid/') && (
                   <a

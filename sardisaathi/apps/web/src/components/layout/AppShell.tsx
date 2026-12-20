@@ -13,7 +13,6 @@ import {
   MapPin,
   ChevronDown,
   RefreshCw,
-  LogOut,
   CircleUserRound,
   X,
 } from 'lucide-react';
@@ -80,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="wrap bar">
           <Link href="/" className="brand">
             <span>
-              <Snowflake size={23} />
+              <Snowflake size={32} aria-hidden="true" />
             </span>
             Raahat
           </Link>
@@ -104,12 +103,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <CircleUserRound size={19} aria-hidden="true" />
             </Link>
             {s.isDemoAuthMode ? (
-              <>
-                <span className="demo">Demo data</span>
                 <label className="selectwrap role-select">
-                  <span className="avatar">{roles[r].slice(0, 2)}</span>
                   <select
-                    aria-label="Demo role"
+                    aria-label="Workspace role"
                     value={r === 'PUBLIC' ? 'CITIZEN' : r === 'NGO' ? 'ADMIN' : r}
                     onChange={(e) => s.switchDemoSession(e.target.value as UserRole)}
                   >
@@ -123,17 +119,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </select>
                   <ChevronDown size={15} />
                 </label>
-                <button
-                  className="link"
-                  onClick={() => (r === 'PUBLIC' ? s.switchDemoSession('CITIZEN') : s.signOut())}
-                >
-                  {r === 'PUBLIC' ? 'Demo sign in' : 'Sign out'}
-                </button>
-              </>
             ) : s.isAuthenticated ? (
-              <button className="quiet" onClick={s.signOut}>
-                {roles[r]} <LogOut size={16} />
-              </button>
+              <span>{roles[r]}</span>
             ) : (
               <button className="primary" onClick={() => dialog.current?.showModal()}>
                 Sign in
@@ -230,7 +217,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {s.apiMode === 'mock'
             ? 'Simulated data · resets on reload'
             : s.isDemoAuthMode
-              ? 'Local demo · synthetic operations'
+              ? 'Local workspace · illustrative records'
               : 'Operations portal'}{' '}
           · Times in IST
         </span>

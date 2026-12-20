@@ -74,7 +74,7 @@ function Weather({ info }: { info: Overview }) {
           )}
           <small>
             {w.isStale && !unavailable ? 'Stale · ' : ''}
-            {p.isSyntheticDemo ? 'Demo weather' : p.sourceName} · {time(p.observedAt)}
+            {p.isSyntheticDemo ? 'Illustrative weather' : p.sourceName} · {time(p.observedAt)}
           </small>
         </div>
       </section>
@@ -291,7 +291,7 @@ function AreaOverview() {
               {info.weather.isStale
                 ? 'Stale'
                 : info.weather.provenance.isSyntheticDemo
-                  ? 'Demo'
+                  ? 'Illustrative'
                   : 'Open-Meteo'}{' '}
               · {time(info.weather.provenance.observedAt, true)}
             </small>

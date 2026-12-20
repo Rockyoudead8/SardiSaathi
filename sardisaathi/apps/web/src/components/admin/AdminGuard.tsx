@@ -27,7 +27,7 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
             onClick={() => switchDemoSession('ADMIN')}
             className="mt-4 rounded-xl bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-500"
           >
-            Switch Demo Preview to Admin / NGO
+            Open coordinator workspace
           </button>
         )}
       </Card>

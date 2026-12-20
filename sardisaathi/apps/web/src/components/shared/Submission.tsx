@@ -51,7 +51,7 @@ export function Receipt({ result, reset }: { result: ReceiptData; reset: () => v
     >
       <div className="stack">
         {s.isDemoAuthMode && (
-          <p className="notice">Demo only · No real assistance or collection has been requested.</p>
+          <p className="notice">Local record only. No real assistance or collection has been requested.</p>
         )}
         <small>{time(result.createdAt)}</small>
         {'incidentId' in result ? (

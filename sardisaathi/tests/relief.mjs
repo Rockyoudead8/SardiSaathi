@@ -12,8 +12,7 @@ try {
     p.on('pageerror', (e) => errors.push(e.message));
     p.setDefaultTimeout(60000);
     await p.goto(base + path);
-    if (role === 'CITIZEN') await p.getByRole('button', { name: 'Demo sign in' }).click();
-    else if (role !== 'PUBLIC') await p.getByLabel('Demo role').selectOption(role);
+    if (role !== 'PUBLIC') await p.getByLabel('Workspace role').selectOption(role);
     return p;
   };
   const button = (p, name) => p.getByRole('button', { name, exact: true }).click();
@@ -59,7 +58,7 @@ try {
   await see(admin, 'Task published');
   const vol = await page('PUBLIC', '/volunteer/tasks');
   await see(vol, 'Volunteer access required');
-  await vol.getByLabel('Demo role').selectOption('VOLUNTEER');
+  await vol.getByLabel('Workspace role').selectOption('VOLUNTEER');
   await vol.getByRole('button', { name: /^Go (on|off) duty$/ }).waitFor();
   if (await vol.getByRole('button', { name: 'Go on duty' }).count()) await button(vol, 'Go on duty');
   await button(vol, 'Go off duty');
@@ -141,7 +140,7 @@ try {
   await track(donation, key, 'Rewarded');
   await citizen.getByRole('link', { name: 'Home', exact: true }).click();
   await citizen.getByRole('link', { name: /^Donate supplies/ }).click();
-  await citizen.getByRole('link', { name: /View points and history/ }).click();
+  await citizen.getByRole('link', { name: /^Seva Points/ }).click();
   await see(citizen, donation);
   await fit(citizen);
   await vol.getByRole('link', { name: 'Shift preferences', exact: true }).click();

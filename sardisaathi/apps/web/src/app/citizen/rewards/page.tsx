@@ -27,11 +27,11 @@ export default function Rewards() {
         <Gift className="points-art" size={112} aria-hidden="true" />
       </section>
       {s.isAuthenticated && ledgerFeedback}
-      <Panel title="Explore rewards" aside={<span className="demo">Simulated</span>}>
-        <p>These sample offers show what a rewards programme could look like. The brands shown aren’t partners, and the offers can’t be redeemed.</p>
+      <Panel title="Explore rewards">
+        <p>Illustrative offers only. The brands shown are not partners, and these offers cannot be redeemed.</p>
         {catalogueFeedback}
         {catalogue?.items.length ? <RewardOffers items={catalogue.items} balance={ledger?.currentBalance} /> :
-          catalogue && <Empty>No demo rewards listed.</Empty>}
+          catalogue && <Empty>No rewards listed.</Empty>}
       </Panel>
       <Panel title="Points activity" aside={<Award size={20} aria-hidden="true" />}>
         {!s.isAuthenticated && <p>Sign in to view your points activity.</p>}

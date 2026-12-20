@@ -618,7 +618,7 @@ export function ReliefCall({ volunteer }: { volunteer: boolean }) {
               Audio is processed by Gnani. Please keep private names, phone numbers and tracking
               tokens out of the call.
             </span>
-            <small>{s.apiMode === 'mock' ? 'Demo data · simulated relief service. ' : ''}
+            <small>{s.apiMode === 'mock' ? 'Local workspace · simulated relief service. ' : ''}
               {s.isAuthenticated ? 'Drafts resume in this tab for 15 minutes. End session to clear.' :
                 'Guest conversations stay on this screen only.'}</small>
           </div>

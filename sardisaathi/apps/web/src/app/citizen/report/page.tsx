@@ -129,7 +129,7 @@ function Draft({ save, booking }: {
           </p>
           <small>
             Submitting sends an unverified report for coordinator review.{' '}
-            {s.isDemoAuthMode && 'Demo only.'}
+            {s.isDemoAuthMode && 'This local workspace does not dispatch assistance.'}
           </small>
           {feedback}
           <div className="line">

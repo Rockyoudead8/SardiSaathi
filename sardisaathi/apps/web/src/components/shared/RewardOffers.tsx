@@ -13,7 +13,7 @@ export function RewardsLink() {
   return (
     <Link className="rewards-link" href="/citizen/rewards">
       <Gift size={22} aria-hidden="true" />
-      <span><strong>Seva Points</strong><small>Check your balance, history and demo offers</small></span>
+      <span><strong>Seva Points</strong><small>Check your balance, history and offers</small></span>
       <ArrowRight size={19} aria-hidden="true" />
     </Link>
   );
@@ -28,7 +28,7 @@ export function RewardOffers({ items, balance }: { items: RewardCatalogueItem[];
           <article className="reward-card" key={item.rewardId}>
             <div className={`reward-banner ${brand?.theme ?? 'community'}`}>
               <strong>{brand?.name ?? 'Community rewards'}</strong>
-              <span>Mock offer</span>
+              <span>Not redeemable</span>
             </div>
             <div className="stack reward-body">
               <h3>{item.title.replace(' (Simulated Demo)', '')}</h3>
@@ -38,7 +38,7 @@ export function RewardOffers({ items, balance }: { items: RewardCatalogueItem[];
                 <small>{item.pointsCost - balance} more points at the example price</small>
               )}
               <details>
-                <summary>Preview offer</summary>
+                <summary>Offer details</summary>
                 <p>{item.disclaimer}</p>
               </details>
             </div>

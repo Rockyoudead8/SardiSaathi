@@ -143,7 +143,7 @@ export default function Donations() {
                 </Form>
               ) : (
                 <div className="notice">
-                  {d.verifiedQuantityTotal ?? 0} accepted · {d.pointsCredited ?? 0} prototype
+                  {d.verifiedQuantityTotal ?? 0} accepted · {d.pointsCredited ?? 0}
                   Seva Points · {d.rewardTransactionId ?? 'No credit transaction'}{' '}
                   {d.verifiedBy && ' · Reviewed by ' + d.verifiedBy}
                 </div>

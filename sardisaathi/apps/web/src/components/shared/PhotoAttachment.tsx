@@ -48,7 +48,7 @@ export function usePhotoAttachment(purpose: 'REPORT_PHOTO' | 'DONATION_PHOTO') {
             {session.apiMode === 'mock'
               ? 'Simulated attachment.'
               : session.isDemoAuthMode
-                ? 'Private demo photo · cleared on server restart.'
+                ? 'Private local photo · cleared on server restart.'
                 : 'Private · for relief coordination.'}
           </small>
         </label>
@@ -87,7 +87,7 @@ export function usePhotoAttachment(purpose: 'REPORT_PHOTO' | 'DONATION_PHOTO') {
 export function PrivatePhoto({ url }: { url?: string }) {
   if (!url) return null;
   return url.startsWith('https://local-s3-stub.invalid/') ? (
-    <small>Photo attached · demo reference</small>
+    <small>Photo attached · local reference</small>
   ) : (
     <a className="link" href={url} target="_blank" rel="noreferrer">
       View private photo

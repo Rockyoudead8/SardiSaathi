@@ -37,10 +37,10 @@ export interface SessionState {
 
 const DEMO_USERS: Record<UserRole, { userId?: string; displayName: string }> = {
   PUBLIC: { displayName: 'Public Visitor' },
-  CITIZEN: { userId: 'citizen-demo-1', displayName: 'Meera (Demo Citizen)' },
-  VOLUNTEER: { userId: 'vol-demo-1', displayName: 'Aarav (Demo Volunteer)' },
-  NGO: { userId: 'ngo-demo-1', displayName: 'Relief NGO Coordinator (Demo)' },
-  ADMIN: { userId: 'admin-demo-1', displayName: 'Operations Admin (Demo)' },
+  CITIZEN: { userId: 'citizen-demo-1', displayName: 'Meera' },
+  VOLUNTEER: { userId: 'vol-demo-1', displayName: 'Aarav' },
+  NGO: { userId: 'ngo-demo-1', displayName: 'Relief NGO Coordinator' },
+  ADMIN: { userId: 'admin-demo-1', displayName: 'Operations Admin' },
 };
 
 const SessionContext = createContext<SessionState | null>(null);
@@ -63,15 +63,15 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     !base ||
     (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base) &&
       process.env.NEXT_PUBLIC_AUTH_MODE !== 'cognito');
-  const [identity, setIdentity] = useState<{ role: UserRole; userId?: string; jwtToken?: string }>({
-    role: 'PUBLIC',
-  });
+  const [identity, setIdentity] = useState<{ role: UserRole; userId?: string; jwtToken?: string }>(
+    demo ? { role: 'CITIZEN', userId: DEMO_USERS.CITIZEN.userId } : { role: 'PUBLIC' },
+  );
   const [areaId, updateArea] = useState(AREA_OPTIONS[0].areaId);
   useEffect(() => {
     if (!demo) return;
     try {
       const storedRole = window.sessionStorage.getItem(demoRoleKey);
-      if (storedRole && Object.hasOwn(DEMO_USERS, storedRole)) {
+      if (storedRole && storedRole !== 'PUBLIC' && Object.hasOwn(DEMO_USERS, storedRole)) {
         const role = storedRole as UserRole;
         setIdentity({ role, userId: DEMO_USERS[role].userId });
       }

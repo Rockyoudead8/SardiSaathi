@@ -123,7 +123,7 @@ export default function Dispatch() {
                           const task = await api.getTask(s, j.taskId);
                           if (!task.evidenceDownloadUrl) throw Error('Evidence unavailable');
                           if (task.evidenceDownloadUrl.startsWith('https://local-s3-stub.invalid/')) {
-                            alert('Demo evidence reference · ' + task.evidenceObjectKey);
+                            alert('Local evidence reference · ' + task.evidenceObjectKey);
                             return;
                           }
                           window.open(task.evidenceDownloadUrl, '_blank', 'noopener,noreferrer');

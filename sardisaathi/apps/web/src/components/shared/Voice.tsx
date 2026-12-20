@@ -202,7 +202,7 @@ export function Voice({
       </div>
       <small>
         {s.isDemoAuthMode
-          ? 'Demo · Uses browser speech services where available.'
+          ? 'Uses browser speech services where available.'
           : 'Audio is uploaded privately for transcription.'}{' '}
         You can also type below.
       </small>

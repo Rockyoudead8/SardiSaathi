@@ -80,7 +80,7 @@ export default function Analytics() {
             ]}
           />
           <p className="notice">
-            {gifts.reduce((n, d) => n + (d.pointsCredited ?? 0), 0)} prototype Seva Points credited
+            {gifts.reduce((n, d) => n + (d.pointsCredited ?? 0), 0)} Seva Points credited
           </p>
         </Panel>}
         {info && <Gaps info={info} />}

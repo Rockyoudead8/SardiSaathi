@@ -12,20 +12,20 @@ export default function Profile() {
 
   return (
     <div className="split">
-      <Panel title="Profile details" aside={<span className="demo">Prototype</span>}>
+      <Panel title="Profile details">
         <form className="stack" autoComplete="off" onSubmit={(event) => {
           event.preventDefault();
           setSaved(true);
         }}>
           <strong>{session.displayName}</strong>
-          <p className="notice">Use sample details only. This preview does not verify your identity. Information is cleared when you leave the page.</p>
+          <p className="notice">Use fictional numbers only. Details stay on this page and are cleared when you leave. No identity verification takes place.</p>
           <label>
-            Sample mobile number
+            Mobile number
             <input type="tel" inputMode="numeric" required pattern="[0-9]{10}" maxLength={10}
               value={mobile} onChange={(event) => { setMobile(event.target.value); setSaved(false); }} />
           </label>
           <label>
-            Sample Aadhaar number
+            Aadhaar number
             <input type="password" inputMode="numeric" required pattern="[0-9]{12}" maxLength={12}
               value={aadhaar} onChange={(event) => { setAadhaar(event.target.value); setSaved(false); }} />
           </label>
@@ -34,10 +34,10 @@ export default function Profile() {
               setMobile('0000000000');
               setAadhaar('000000000000');
               setSaved(false);
-            }}>Use sample details</button>
-            <button className="primary">Save preview</button>
+            }}>Fill with fictional numbers</button>
+            <button className="primary">Apply details</button>
           </div>
-          {saved && <p role="status">Preview saved · Mobile ending {mobile.slice(-4)} · Aadhaar ending {aadhaar.slice(-4)}</p>}
+          {saved && <p role="status">Details applied · Mobile ending {mobile.slice(-4)} · Aadhaar ending {aadhaar.slice(-4)}</p>}
         </form>
       </Panel>
     </div>

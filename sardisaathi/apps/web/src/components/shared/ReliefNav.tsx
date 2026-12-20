@@ -54,7 +54,7 @@ export function ReliefNav({
           <h2>Volunteer access required</h2>
           <p>
             {s.isDemoAuthMode
-              ? 'Select Volunteer in the demo role menu to see assignments.'
+              ? 'Select Volunteer in the workspace role menu to see assignments.'
               : 'Sign in with a volunteer account to see assignments.'}
           </p>
         </div>
