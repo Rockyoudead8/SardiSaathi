@@ -1,6 +1,6 @@
 import { Panel, human, time, Empty } from './Workspace';
 import type { IntelligenceOverviewResponse as Overview } from '@sardisaathi/shared-contracts';
-export function Gaps({ info }: { info: Overview }) {
+export function Gaps({ info }: { info: Pick<Overview, 'updatedAt' | 'resourceGaps'> }) {
   return (
     <Panel title="Supply gaps" aside={<small>Estimated · {time(info.updatedAt, true)}</small>}>
       {info.resourceGaps.length ? (

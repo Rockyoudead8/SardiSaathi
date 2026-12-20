@@ -168,21 +168,33 @@ export interface MapActivity {
   withoutLocation: number;
 }
 
-/** Group records into roughly kilometre-wide neighbourhoods; never return individual coordinates. */
+/**
+ * Group records into roughly kilometre-wide neighbourhoods and report the neighbourhood's
+ * average position (rounded to ~100 m), never an individual record's coordinates.
+ */
 export function groupMapActivity(locations: Array<{ lat?: number; lng?: number }>): MapActivity {
-  const cells = new Map<string, MapActivity['cells'][number]>();
+  const cells = new Map<string, { lat: number; lng: number; count: number }>();
+  const sums = new Map<string, { lat: number; lng: number }>();
   let withoutLocation = 0;
   for (const { lat, lng } of locations) {
     if (lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) {
       withoutLocation++;
       continue;
     }
-    const centerLat = Number(lat.toFixed(2));
-    const centerLng = Number(lng.toFixed(2));
-    const key = `${centerLat},${centerLng}`;
+    const key = `${Math.floor(lat / 0.01)},${Math.floor(lng / 0.01)}`;
+    const total = sums.get(key);
+    if (total) total.lat += lat, total.lng += lng;
+    else sums.set(key, { lat, lng });
     const cell = cells.get(key);
     if (cell) cell.count++;
-    else cells.set(key, { lat: centerLat, lng: centerLng, count: 1 });
+    else cells.set(key, { lat: 0, lng: 0, count: 1 });
+  }
+  for (const [key, { lat, lng }] of sums) {
+    const cell = cells.get(key)!;
+    // A lone record stays at its ~1 km neighbourhood centre; groups use their rounded average.
+    const [latPart, lngPart] = key.split(',');
+    cell.lat = cell.count > 1 ? Number((lat / cell.count).toFixed(3)) : Number((Number(latPart) * 0.01).toFixed(2));
+    cell.lng = cell.count > 1 ? Number((lng / cell.count).toFixed(3)) : Number((Number(lngPart) * 0.01).toFixed(2));
   }
   return { cells: [...cells.values()], withoutLocation };
 }

@@ -1,5 +1,5 @@
 'use client';
-import { apiClient as api } from '@/lib/api/client';
+import { apiClient as api, ApiClientError, requestJson } from '@/lib/api/client';
 import {
   useData,
   queue,
@@ -27,12 +27,23 @@ function Bars({ rows }: { rows: [string, number][] }) {
     </div>
   );
 }
+type SimulatedTraffic = { rows: Array<{ date: string; sessions: number; pageViews: number; voiceStarts: number; shelterSearches: number }> };
+
 export default function Analytics() {
   const { data, feedback } = useData(async (s) => {
     const [reports, gifts] = await Promise.all([queue(s), donations(s)]);
     return { reports, gifts };
   });
   const intelligence = useData(async (s) => (await api.getIntelligenceOverview(s, true)).data);
+  const { data: traffic } = useData(async (s) => {
+    if (!s.isDemoAuthMode || s.apiMode !== 'api') return null;
+    try {
+      return await requestJson<SimulatedTraffic>(`/local/simulated-traffic?areaId=${encodeURIComponent(s.areaId)}`, s);
+    } catch (error) {
+      if (error instanceof ApiClientError && error.status === 404) return null;
+      throw error;
+    }
+  });
   if (!data) return feedback;
   const { reports, gifts } = data;
   const info = intelligence.data;
@@ -97,6 +108,21 @@ export default function Analytics() {
         >
           <p>{info.aiSummary.text}</p>
           <small>{info.aiSummary.disclaimer}</small>
+        </Panel>
+      )}
+      {!!traffic?.rows.length && (
+        <Panel title="Simulated traffic · 30 days">
+          <p>Seeded activity for this area. These figures were generated for the walkthrough.</p>
+          <div className="two">
+            <Bars rows={([
+              ['Sessions', 'sessions'], ['Page views', 'pageViews'],
+              ['Voice starts', 'voiceStarts'], ['Shelter searches', 'shelterSearches'],
+            ] as const).map(([label, key]) => [label, traffic.rows.reduce((sum, day) => sum + day[key], 0)])} />
+            <div className="stack">
+              <h3>Sessions in the latest seven days</h3>
+              <Bars rows={traffic.rows.slice(-7).map(day => [day.date, day.sessions])} />
+            </div>
+          </div>
         </Panel>
       )}
     </div>

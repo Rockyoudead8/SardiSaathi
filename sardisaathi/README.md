@@ -19,6 +19,17 @@ Weather comes from Open-Meteo when available. Leaflet loads OpenStreetMap tiles 
 
 `npm run demo` builds the pages before serving them, avoiding first-click compilation. To restart that same local build without compiling again, use `npm run demo:start`. After editing the app, run `npm run demo` to refresh the build, or use `npm run dev` for Turbopack hot reload. The launchers use the same ports; run one at a time.
 
+To use the expanded Raahat demo dataset, set `RAAHAT_LOCAL_SEED_FILE` to the absolute path of a synthetic snapshot before starting the demo. To generate a new snapshot on Windows from this directory:
+
+```powershell
+npm run contracts
+$env:RAAHAT_LOCAL_SEED_FILE = Join-Path $env:TEMP "raahat-seed-$([guid]::NewGuid()).json"
+node --import tsx services/backend/src/seeds/raahat-fixtures.ts $env:RAAHAT_LOCAL_SEED_FILE
+npm run demo
+```
+
+The expanded snapshot replaces the small default fixtures for that run. It includes 30 days of synthetic activity across all four areas; the analytics page labels the simulated traffic separately.
+
 ## Demo walkthrough
 
 1. From the public or Citizen home choose **Report a need**. Try “बाहर एक बुजुर्ग को कंबल चाहिए” with Hindi speech or type it and select **Suggest needs from description**. Enter a general location and count, review and confirm. Copy both receipt values before leaving. Under **Track status**, paste both into Reference or enter them separately.
